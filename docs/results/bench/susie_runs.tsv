@@ -1,0 +1,4 @@
+set	program	sessions	pairs	cpu_s	wall_s	peak_mb
+susie_public	original (coloc.susie in R)	3	182	356.60	270.57	452
+susie_public	coloc_fast susie --exact with susie_fast 2.2.0	1	182	41.17	111.26	65
+susie_public	coloc_fast susie with susie_fast 2.2.0	1	182	42.33	110.90	65

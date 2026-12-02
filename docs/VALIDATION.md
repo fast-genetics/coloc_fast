@@ -12,12 +12,13 @@ public or synthetic data.
 | Bundled answer key: `coloc.abf`, `finemap.abf`, `check_dataset` | 392 calls | 392 | **0** |
 | Bundled answer key: `coloc.bf_bf`, `finemap.bf` | 72 calls | 72 | **0** |
 | Bundled answer key: `sensitivity` | 20 calls | 20 | **0** |
-| Bundled answer key: `coloc.susie`, the two SuSiE fits by susie_fast 2.2.0 | 38 calls | 38 | **0** |
+| Bundled answer key: `coloc.susie`, the two SuSiE fits by susie_fast 2.2.0 | 41 calls | 41 | **0** |
 | Public campaign: 800 GWAS loci against every gene of three tissues, summary of `coloc.abf` | 72,825 pairs | 72,825 | **0** |
 | The same pairs, the whole table `coloc.abf` returns (by its MD5) and every warning | 72,825 pairs | 72,825 | **0** |
 | The hard case: the MHC in 24 windows | 5,570 pairs | 5,570 | **0** |
+| `coloc.susie` on public data with LD from 1000 Genomes: the summary, the per-variant posteriors (266,273) and the warnings | 182 pairs (398 pairs of credible sets) | 182 | **0** |
 
-Of the 522 calls of the bundled key, 60 stop with an error in the original; coloc_fast stops
+Of the 525 calls of the bundled key, 61 stop with an error in the original; coloc_fast stops
 with the same message. Nine more calls of the key give a prior per
 variant to `coloc.bf_bf`, which coloc 5.2.3 does not turn into five probabilities
 ([COLOC_NOTES.md](COLOC_NOTES.md), point 2); they are not ported and not counted.
@@ -85,7 +86,7 @@ Synthetic data only.
 | `finemap_*` | 5 | `finemap.abf` on four kinds of signal and on 10,050 variants |
 | `bf_*` | 11 | `coloc.bf_bf` and `finemap.bf`: one to ten credible sets per trait, with and without the column `null`, partial and no overlap of the variants, trimming by `overlap.min`, flat, extreme and negative Bayes factors |
 | `sens_*` | 4 | `sensitivity` with five rules, one of them empty |
-| `susie_*` | 10 | `coloc.susie` on two traits with their LD matrix (120 to 400 variants, 300 or 400 people): a shared signal, distinct signals, two and three signals, no signal in one or in both traits, strong signals, and long blocks of near-perfect LD, whose credible sets have more than 100 variants so that susieR computes their purity on a random sample (two seeds); priors, trimming, `cc`, `sdY`, the second table in another order. These cases need the susie_fast program (`SUSIE_FAST=/path/susie_fast cargo test --release`); without it the test lists them as not run, which is the case in CI while susie_fast's release is not public |
+| `susie_*` | 11 | `coloc.susie` on two traits with their LD matrix (120 to 400 variants, 300 or 400 people): a shared signal, distinct signals, two and three signals, no signal in one or in both traits, strong signals, and long blocks of near-perfect LD, whose credible sets have more than 100 variants so that susieR computes their purity on a random sample (two seeds); priors, trimming, `cc`, `sdY`, the second table in another order; `maxit` and `repeat_until_convergence` with a first fit too short to converge. These cases need the susie_fast program (`SUSIE_FAST=/path/susie_fast cargo test --release`); without it the test lists them as not run, which is the case in CI while susie_fast's release is not public |
 | `collate` | 1 | R's own `order()` of 6,107 names, of pairs of name and position as `merge()` keys them, and `as.character()` of awkward numbers |
 
 The inputs have six significant digits, and `validation/golden/check_inputs.py` verifies
@@ -123,6 +124,32 @@ which the batch command reproduces rule for rule:
 * gene dataset: `beta`, `varbeta`, `MAF`, `N` (half the largest allele number), `type = "quant"`;
 * `coloc.abf(dataset1, dataset2)` with the default priors.
 
+## `coloc.susie` on public data
+
+**Pairs.** From the pairs of the campaign above, those where `coloc.abf` puts more than 0.8
+on a signal in both traits (H3 + H4) with 300 to 1,500 common variants, taken at even steps:
+240 pairs of a GWAS locus and a gene ([`validation/public/susie_pairs.tsv`](../validation/public/susie_pairs.tsv)).
+The variants are those in the GWAS window, the gene's table and the LD panel, at most 1,000
+by position (266 to 975 per pair). LD: the 633 European samples of the 1000 Genomes
+high-coverage panel on GRCh38, by `susie_fast ld` (plink2's correlation), written as text.
+`validation/public/susie_prep.py` writes these inputs.
+
+**Which pairs were run.** `runsusie()` repeats a fit that has not converged with 100 times
+the iterations, without an end ([COLOC_NOTES.md](COLOC_NOTES.md), point 4). In 58 of the 240
+pairs a fit does not converge within 10,000 iterations (found with susie_fast); R spent more
+than 20 minutes on one of them without returning. These 58 were left out, so the comparison
+is on the 182 pairs the original finishes; 11 of them need the second round of 10,000.
+
+**Result.** `coloc.susie(dataset1, dataset2)` in R after `set.seed(1)`
+(`validation/public/susie_pipeline.R`) against `coloc_fast susie --exact --seed 1`
+(`susie_fast_run.sh`), compared by `susie_compare.py`: all 182 identical. That is 146 pairs
+with credible sets in both traits (398 pairs of credible sets with their hits, five
+posteriors and indices, and 266,273 per-variant posteriors, every bit) and 36 where a trait
+has none (`nsnps = NA` in both); the warnings of 34 pairs have the same text.
+
+**What is not passed on.** Of susieR's warnings, the one about convergence is. Its warning
+that an LD matrix is not symmetric is not (the numbers are susieR's all the same).
+
 ## The two modes compared
 
 The default mode differs from the exact mode in three named ways. Counted on the 72,825
@@ -134,6 +161,12 @@ pairs of the campaign (`validation/public/compare_modes.py`) and on the bundled 
 | The joined rows stay in the order of the first dataset instead of R's order of names | the order of the rows of the per-variant table, and the order of the sums | 0 of 72,825 pairs (added to the first change, the same 66 differ) | 0 | 0 |
 | The grid of `sensitivity()` runs from `p1*p2` to `min(p1, p2)` exactly | the grid; whether the call stops | 4 of 16 calls of the bundled key stop in exact mode and run by default | not comparable | the stop itself |
 
+For `susie`, the default mode differs from the exact mode only in how numbers are read; the
+fits are susie_fast's exact mode in both. A SuSiE fit runs many iterations on those numbers,
+so the last digits move further than in `coloc.abf`: on the 182 public pairs, 41 have a
+posterior that differs, by at most 1.4e-9, and none has another credible set, hit or number
+of rows.
+
 There is no discrete result in `coloc.abf` that a last digit could change: no selection, no
 threshold. The bound of the first change is the size of the change of the input, 1 part in
 2^53 per number, carried through sums of a few thousand terms.
@@ -143,7 +176,7 @@ threshold. The bound of the first change is the size of the change of the input,
 The bundled key, without R:
 
 ```bash
-SUSIE_FAST=/path/to/susie_fast cargo test --release      # 522 calls against the stored results of the original (484 without susie_fast)
+SUSIE_FAST=/path/to/susie_fast cargo test --release      # 525 calls against the stored results of the original (484 without susie_fast)
 target/release/coloc_fast selftest
 ```
 
@@ -159,6 +192,11 @@ python3 validation/public/compare.py stock.tsv fast.tsv
 coloc_fast batch --loci loci.tsv --datasets datasets.tsv --out default.tsv
 coloc_fast batch --loci loci.tsv --datasets datasets.tsv --out exact.tsv --exact
 python3 validation/public/compare_modes.py exact.tsv default.tsv
+# coloc.susie: needs the LD panel as PLINK files per chromosome, susie_fast and numpy
+python3 validation/public/susie_prep.py exact.tsv loci.tsv datasets.tsv 'panel_chr{chr}' susie_fast in 240 1000
+apptainer exec coloc_original.sif Rscript validation/public/susie_pipeline.R in r
+validation/public/susie_fast_run.sh coloc_fast susie_fast in fast --exact
+python3 validation/public/susie_compare.py in/pairs.tsv r fast
 ```
 
 The bundled key is rebuilt with `Rscript validation/golden/make_golden.R tests/golden`

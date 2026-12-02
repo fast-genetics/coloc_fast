@@ -1,0 +1,42 @@
+# Apptainer / Singularity image of the original that coloc_fast is compared with:
+# coloc 5.2.3 and susieR 0.14.2 in R 4.3.3 of Ubuntu 24.04, with the reference BLAS and
+# LAPACK 3.12.0 and glibc 2.39. This is the installation the shared library fast_core is
+# pinned to. data.table, ggplot2 and the other dependencies are Ubuntu's packages.
+#   apptainer build coloc_original.sif container/original/coloc_original.def     (no root needed)
+#   apptainer exec coloc_original.sif Rscript -e 'library(coloc); packageVersion("coloc")'
+Bootstrap: docker
+From: ubuntu:24.04
+
+%post
+    export DEBIAN_FRONTEND=noninteractive
+    apt-get update
+    apt-get install -y --no-install-recommends r-base-core r-base-dev ca-certificates curl tabix python3-minimal \
+        r-cran-data.table r-cran-ggplot2 r-cran-viridis r-cran-matrix r-cran-matrixstats \
+        r-cran-reshape r-cran-crayon r-cran-rcpp r-cran-rcpparmadillo r-cran-irlba
+    # the reference BLAS and LAPACK, and nothing else that could take their place
+    if dpkg -l | grep -E 'openblas|atlas|mkl'; then echo "another BLAS is installed"; exit 1; fi
+    cd /tmp
+    get () { curl -sSfL -o "$2" "https://cran.r-project.org/src/contrib/$1" || curl -sSfL -o "$2" "https://cran.r-project.org/src/contrib/Archive/${1%%_*}/$1"; }
+    get mixsqp_0.3-54.tar.gz mixsqp.tar.gz
+    get susieR_0.14.2.tar.gz susieR.tar.gz
+    get coloc_5.2.3.tar.gz coloc.tar.gz
+    echo "259dbd9613d809aa60ad148f6e187249642510f0dbbd15a50b25588d9a426150  coloc.tar.gz" | sha256sum -c -
+    R CMD INSTALL mixsqp.tar.gz
+    R CMD INSTALL susieR.tar.gz
+    R CMD INSTALL coloc.tar.gz
+    rm -f /tmp/*.tar.gz
+    apt-get clean && rm -rf /var/lib/apt/lists/*
+
+%environment
+    export LC_ALL=C.UTF-8
+    export OMP_NUM_THREADS=1
+
+%test
+    Rscript -e 'stopifnot(packageVersion("coloc") == "5.2.3", packageVersion("susieR") == "0.14.2", getRversion() == "4.3.3", grepl("libblas", extSoftVersion()[["BLAS"]]))'
+
+%runscript
+    exec Rscript "$@"
+
+%help
+    coloc 5.2.3 (Chris Wallace and colleagues) and susieR 0.14.2 in R 4.3.3 with the reference
+    BLAS: the original whose results coloc_fast reproduces.

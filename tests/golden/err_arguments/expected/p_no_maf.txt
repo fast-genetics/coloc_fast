@@ -1,0 +1,1 @@
+p_no_maf ERROR dataset 1: require p values and MAF if beta, varbeta are unavailable

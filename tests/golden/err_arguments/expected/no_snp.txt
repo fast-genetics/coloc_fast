@@ -1,0 +1,1 @@
+no_snp ERROR dataset 1: missing required element(s) snp

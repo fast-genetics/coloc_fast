@@ -1,0 +1,2 @@
+est WARNING NaNs produced
+est ERROR missing value where TRUE/FALSE needed

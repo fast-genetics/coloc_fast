@@ -1,0 +1,2 @@
+fm WARNING estimating sdY from maf and varbeta, please directly supply sdY if known
+fm ERROR NA/NaN/Inf in 'x'

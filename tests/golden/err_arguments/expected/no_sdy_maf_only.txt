@@ -1,0 +1,1 @@
+no_sdy_maf_only ERROR dataset 1: must give sdY for type quant, or, if sdY unknown, MAF and N so it can be estimated

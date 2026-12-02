@@ -1,0 +1,3 @@
+pvec12 WARNING data length [120] is not a sub-multiple or multiple of the number of columns [121]
+pvec12 WARNING data length [120] is not a sub-multiple or multiple of the number of columns [121]
+pvec12 ERROR p12 must have length 1 or equal length to p1 and p2, but different numbers of snps between datasets

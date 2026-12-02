@@ -1,0 +1,2 @@
+call	fn	seed	args
+sdy	finemap.abf		cols1=snp,beta,varbeta;type1=quant;sdY1=1

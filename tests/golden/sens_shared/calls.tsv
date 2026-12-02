@@ -1,0 +1,6 @@
+call	fn	seed	args
+h4	sensitivity		cols1=snp,position,beta,varbeta;type1=quant;sdY1=1;cols2=snp,position,beta,varbeta;type2=quant;sdY2=1;rule=H4 > 0.5
+h4_h3	sensitivity		cols1=snp,position,beta,varbeta;type1=quant;sdY1=1;cols2=snp,position,beta,varbeta;type2=quant;sdY2=1;rule=H4 > 3*H3 & H0 < 0.1
+h3	sensitivity		cols1=snp,position,beta,varbeta;type1=quant;sdY1=1;cols2=snp,position,beta,varbeta;type2=quant;sdY2=1;p1=0.001;p2=1.0000000000000001e-05;p12=9.9999999999999995e-07;rule=H3 > 0.8 | H4 > 0.8
+sum	sensitivity		cols1=snp,position,beta,varbeta;type1=quant;sdY1=1;cols2=snp,position,beta,varbeta;type2=quant;sdY2=1;p12=5.0000000000000004e-06;rule=H3 + H4 >= 0.9
+norule	sensitivity		cols1=snp,position,beta,varbeta;type1=quant;sdY1=1;cols2=snp,position,beta,varbeta;type2=quant;sdY2=1;rule=

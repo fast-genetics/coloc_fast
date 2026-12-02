@@ -1,0 +1,3 @@
+est WARNING estimating sdY from maf and varbeta, please directly supply sdY if known
+est WARNING estimating sdY from maf and varbeta, please directly supply sdY if known
+est ERROR dataset1 and dataset2 should contain the same snps in the same order, or should contain snp names through which the common snps can be identified

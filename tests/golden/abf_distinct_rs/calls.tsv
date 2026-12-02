@@ -1,0 +1,14 @@
+call	fn	seed	args
+sdy	coloc.abf		cols1=snp,position,beta,varbeta;type1=quant;sdY1=1;cols2=snp,position,beta,varbeta;type2=quant;sdY2=1
+sdy_other	coloc.abf		cols1=snp,position,beta,varbeta;type1=quant;sdY1=1.7;cols2=snp,position,beta,varbeta;type2=quant;sdY2=0.40000000000000002
+est	coloc.abf		cols1=snp,position,beta,varbeta,MAF;type1=quant;cols2=snp,position,beta,varbeta,MAF;type2=quant;N1=5000;N2=20000
+cc	coloc.abf		cols1=snp,position,beta,varbeta;type1=cc;cols2=snp,position,beta,varbeta;type2=cc;s1=0.29999999999999999;s2=0.20000000000000001
+quant_cc	coloc.abf		cols1=snp,position,beta,varbeta;type1=quant;sdY1=1;cols2=snp,position,beta,varbeta;type2=cc
+pval	coloc.abf		cols1=snp,position,pvalues,MAF;type1=quant;cols2=snp,position,pvalues,MAF;type2=quant;N1=5000;N2=20000
+pval_cc	coloc.abf		cols1=snp,position,pvalues,MAF;type1=cc;cols2=snp,position,pvalues,MAF;type2=cc;N1=5000;s1=0.29999999999999999;N2=20000;s2=0.20000000000000001
+pval_beta	coloc.abf		cols1=snp,position,pvalues,MAF;type1=quant;cols2=snp,position,beta,varbeta;type2=quant;sdY2=1;N1=5000
+priors	coloc.abf		cols1=snp,position,beta,varbeta;type1=quant;sdY1=1;cols2=snp,position,beta,varbeta;type2=quant;sdY2=1;p1=0.001;p2=1.0000000000000001e-05;p12=9.9999999999999995e-07
+priors_equal	coloc.abf		cols1=snp,position,beta,varbeta;type1=quant;sdY1=1;cols2=snp,position,beta,varbeta;type2=quant;sdY2=1;p1=1e-04;p2=1e-04;p12=1e-04
+nopos	coloc.abf		cols1=snp,beta,varbeta;type1=quant;sdY1=1;cols2=snp,beta,varbeta;type2=quant;sdY2=1
+pos_one	coloc.abf		cols1=snp,position,beta,varbeta;type1=quant;sdY1=1;cols2=snp,beta,varbeta;type2=quant;sdY2=1
+common_maf	coloc.abf		cols1=snp,beta,varbeta;type1=quant;cols2=snp,pvalues;type2=quant;N1=5000;N2=20000;common_maf=1

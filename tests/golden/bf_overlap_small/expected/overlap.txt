@@ -1,0 +1,11 @@
+overlap WARNING snp overlap too small between datasets: too few snps with high posterior in one trait represented in other
+overlap$summary$nsnps 6 6 6 6 6 6
+overlap$summary$hit1 rs5685471 rs2363350 rs7704870 rs5685471 rs2363350 rs7704870
+overlap$summary$hit2 rs8381430 rs8381430 rs8381430 rs4426437 rs4426437 rs4426437
+overlap$summary$PP.H0.abf 0x1.922082cc8d2bcp-29 0x1.af16d8618c4efp-30 0x1.25c99945faf7p-33 0x1.c44e13780f56bp-33 0x1.c44e13780f56bp-33 0x1.25c99945faf7p-33
+overlap$summary$PP.H1.abf NA NA NA NA NA NA
+overlap$summary$PP.H2.abf NA NA NA NA NA NA
+overlap$summary$PP.H3.abf NA NA NA NA NA NA
+overlap$summary$PP.H4.abf NA NA NA NA NA NA
+overlap$summary$idx1 1 2 3 1 2 3
+overlap$summary$idx2 1 1 1 2 2 2

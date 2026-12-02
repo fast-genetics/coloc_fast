@@ -1,0 +1,5 @@
+call	fn	seed	args
+sdy	coloc.abf		cols1=snp,position,beta,varbeta;type1=quant;sdY1=1;cols2=snp,position,beta,varbeta;type2=quant;sdY2=1
+est	coloc.abf		cols1=snp,position,beta,varbeta,MAF;type1=quant;cols2=snp,position,beta,varbeta,MAF;type2=quant;N1=5000;N2=20000
+pval	coloc.abf		cols1=snp,position,pvalues,MAF;type1=quant;cols2=snp,position,pvalues,MAF;type2=quant;N1=5000;N2=20000
+fm	finemap.abf		cols1=snp,position,beta,varbeta,MAF;type1=quant;N1=5000

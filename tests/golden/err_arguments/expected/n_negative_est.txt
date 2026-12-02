@@ -1,0 +1,2 @@
+n_negative_est WARNING estimating sdY from maf and varbeta, please directly supply sdY if known
+n_negative_est ERROR estimated sdY is negative - this can happen with small datasets, or those with errors.  A reasonable estimate of sdY is required to continue.

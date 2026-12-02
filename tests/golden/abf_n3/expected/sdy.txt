@@ -1,0 +1,16 @@
+sdy WARNING minimum p value is: 0.43488\nIf this is what you expected, this is not a problem.\nIf this is not as small as you expected, please check you supplied var(beta) and not sd(beta) for the varbeta argument. If that's not the explanation, please check the 02_data vignette.
+sdy WARNING minimum p value is: 0.49062\nIf this is what you expected, this is not a problem.\nIf this is not as small as you expected, please check you supplied var(beta) and not sd(beta) for the varbeta argument. If that's not the explanation, please check the 02_data vignette.
+sdy$summary 0x1.8p+1 0x1.fff298097fa59p-1 0x1.1572a7f3510fdp-14 0x1.27ad9e0082d9dp-15 0x1.8e54db3c08493p-30 0x1.d9e5617081431p-21
+sdy$results$snp rs5913180 rs6355414 rs7314926
+sdy$results$position 0x1.24bb4p+20 0x1.fc95p+19 0x1.2502ep+20
+sdy$results$V.df1 0x1.c253a21390ab9p-10 0x1.1452eaaafb8e2p-11 0x1.bc03621b6445bp-12
+sdy$results$z.df1 0x1.8fcda1da007fp-1 -0x1.a3727773165b4p-2 -0x1.5b391f848e995p-2
+sdy$results$r.df1 0x1.dbae975587e21p-1 0x1.f44801d4b59adp-1 0x1.f68ad3656610ep-1
+sdy$results$lABF.df1 -0x1.0a2d6fd284c7cp+0 -0x1.ce7d1040b1d7ap+0 -0x1.f0774105d5b57p+0
+sdy$results$V.df2 0x1.c2535d5b610afp-12 0x1.1452a5f2cbed8p-13 0x1.bc03621b6445bp-14
+sdy$results$z.df2 -0x1.53cd59df56c71p-1 -0x1.5ba3b675d1c3dp-1 -0x1.60ee0dc6b319cp-1
+sdy$results$r.df2 0x1.f6690c9a09242p-1 0x1.fd04e7bf12b9p-1 0x1.fd9a33ee2917ep-1
+sdy$results$lABF.df2 -0x1.c5d073edb2631p+0 -0x1.2c04ad3a10aa5p+1 -0x1.390499fd92337p+1
+sdy$results$internal.sum.lABF -0x1.67fef1e01b956p+1 -0x1.09a19aad34cb1p+2 -0x1.18a01d403e871p+2
+sdy$results$SNP.PP.H4 0x1.5c50d4c0d1646p-1 0x1.6d8aec335dea4p-3 0x1.2131c0c95c849p-3
+sdy$priors 0x1.a36e2eb1c432dp-14 0x1.a36e2eb1c432dp-14 0x1.4f8b588e368f1p-17

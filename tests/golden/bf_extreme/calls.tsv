@@ -1,0 +1,5 @@
+call	fn	seed	args
+default	coloc.bf_bf		=
+notrim	coloc.bf_bf		trim_by_posterior=0
+priors	coloc.bf_bf		p1=0.001;p2=1.0000000000000001e-05;p12=9.9999999999999995e-07
+fm	finemap.bf		=

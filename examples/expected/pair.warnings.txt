@@ -1,0 +1,2 @@
+Warning: estimating sdY from maf and varbeta, please directly supply sdY if known
+Warning: estimating sdY from maf and varbeta, please directly supply sdY if known

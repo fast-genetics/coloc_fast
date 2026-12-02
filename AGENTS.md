@@ -1,7 +1,173 @@
-# coloc_fast (notes for AI agents)
+# coloc_fast (notes for people, scripts and AI agents)
 
-Work in progress; this file gets its two parts (using the tool, improving the repository) before the first release.
-Build and test: `cargo test --release` (the bundled answer key in `tests/golden` is compared bit for bit).
+coloc_fast computes what the R package coloc 5.2.3 computes (colocalisation of two traits from
+summary statistics) and gives the same numbers. Part 1 is how to use it, part 2 how to work
+on this repository.
+
+# Part 1: using the tool
+
+## When to use it, and when coloc is fine
+
+* **Many pairs read from tables** (GWAS loci against the genes of QTL datasets): use
+  `coloc_fast batch`. It needs about 16 times less CPU time and 11 times less memory than a
+  pipeline in R, and one command.
+* **One pair, or a few hundred, already in an R session:** use coloc. A single call of
+  `coloc.abf()` takes milliseconds; coloc_fast is not faster there, because starting a
+  program and passing two tables costs as much.
+* Do not use it for `coloc.signals()` (conditioning and masking) or for plots: not ported.
+
+## Get it
+
+```bash
+curl -L -o coloc_fast https://github.com/fast-genetics/coloc_fast/releases/latest/download/coloc_fast-x86_64-linux
+chmod +x coloc_fast && ./coloc_fast selftest     # Linux x86-64, glibc 2.17 or newer, nothing else needed
+```
+
+Other platforms, same release page: `coloc_fast-aarch64-linux`, `coloc_fast-arm64-macos`,
+`coloc_fast-x86_64-windows.exe`; all give the same numbers. Containers:
+`ghcr.io/fast-genetics/coloc_fast:X.Y.Z` and `coloc_fast-X.Y.Z-x86_64.sif` on the release page.
+
+## The two modes
+
+* **Default:** coloc's method with three changes: numbers are read as the nearest double,
+  the joined variants stay in the order of the first table, and the grid of `sensitivity`
+  is repaired. Results differ from coloc's in the last digit of a few pairs in a thousand.
+* **`--exact`:** what coloc 5.2.3 returns in R, bit for bit, when its tables were read with
+  `data.table::fread`. Use it to reproduce an existing analysis. Variant names must be ASCII.
+
+## `batch`: many pairs
+
+```bash
+coloc_fast batch --loci loci.tsv --datasets datasets.tsv --out pairs.tsv --threads 8
+```
+
+* `loci.tsv` (tab-separated, with header): `region_id chr start end sumstats`. `sumstats` is
+  a GWAS table in the harmonised format of the GWAS Catalog (columns `chromosome`,
+  `base_pair_location`, `effect_allele`, `other_allele`, `beta`, `standard_error`,
+  `effect_allele_frequency`, `n`; a column `cases` marks a case-control study),
+  bgzip-compressed with its `.tbi` beside it.
+* `datasets.tsv`: `tissue path`. `path` is a QTL table in the format of the eQTL Catalogue
+  (`molecular_trait_id`, `chromosome`, `position`, `ref`, `alt`, `maf`, `beta`, `se`, `an`),
+  bgzip and tabix.
+* For every locus and dataset, every gene (`molecular_trait_id`) with at least
+  `--min-common` (50) variants in common with the GWAS gets one row: `region_id tissue gene
+  status n1 n2 nsnps H0 H1 H2 H3 H4 PP.H4 priors n_warnings ... message`. `H0` to `H4` are the
+  posterior probabilities written with all their bits (C99 hexadecimal, `0x1.8p+1` is 3;
+  `float.fromhex` in Python, `as.numeric` in R read them); `PP.H4` is H4 in decimal.
+* `--exact`, `--threads N` (the output does not depend on it), `--first N --last M` (a part
+  of the list), `--p1 --p2 --p12` (1e-4, 1e-4, 1e-5), `--digest` (also the MD5 of the whole
+  per-variant table, slower).
+* Rules of the pipeline (which rows are used, how variants are matched, what N is):
+  [docs/VALIDATION.md](docs/VALIDATION.md#the-public-campaign). Other column names or
+  another matching rule are not options yet: bring the tables into these formats.
+
+## One call
+
+```bash
+coloc_fast abf --d1 gwas.tsv --d2 eqtl.tsv --type1 cc --type2 quant --n2 600 --out pair
+coloc_fast finemap --d gwas.tsv --type quant --n 20000 --out fm
+coloc_fast bf --bf1 lbf1.tsv --bf2 lbf2.tsv --out sets
+coloc_fast finemap-bf --bf lbf1.tsv --out fm_sets
+coloc_fast sensitivity --summary pair.summary.tsv --rule 'H4 > 0.5' --out sens
+```
+
+* A dataset is a tab-separated table with coloc's names for its columns: `snp`, and `beta`
+  and `varbeta` (the variance, not the standard error) or `pvalues` and `MAF`; optionally
+  `position`, `MAF`, `N`. The single values are options: `--type1 quant|cc`, `--n1`, `--s1`
+  (share of cases), `--sdy1`, and the same with 2 (without a number for `finemap`).
+* `abf` writes `PREFIX.summary.tsv` (nsnps, the five posteriors, the priors used) and
+  `PREFIX.results.tsv` (the per-variant table of `coloc.abf`); without `--out` the summary
+  goes to standard output.
+* `bf` takes two matrices of log Bayes factors, one row per credible set and one column per
+  variant (the header names them; a column `null` is allowed), as `coloc.bf_bf()` does.
+  This is the step of `coloc.susie()` after the two SuSiE fits; run the fits with susie_fast
+  or susieR and pass `lbf_variable` of the credible sets.
+* `sensitivity` gives the posteriors over a grid of `p12` and whether each passes the rule.
+  A rule may hold `H0` to `H4`, numbers, `+ - * /`, comparisons, `&` and `|`.
+* Numbers are written so that reading them gives the same double.
+
+## From R
+
+`source("r/coloc_fast.R")` gives `coloc_fast_abf(dataset1, dataset2, p1, p2, p12, exact)`,
+`coloc_fast_finemap_abf()` and `coloc_fast_bf_bf()`, which take what the functions of coloc
+take, call the program and return what they return. For single calls this is slower than
+coloc itself; it exists so that a result can be checked from R.
+
+## Exit status, warnings, errors
+
+* 0: done. Warnings of coloc are printed on standard error as `Warning: ...`.
+* 1: coloc would have stopped; its message is printed as `Error: ...`. In `batch` a pair
+  that stops has `status` `error` and the message in its row, and the run goes on.
+* 2: the command line or a file is wrong.
+
+## Do not
+
+* Do not give `varbeta` the standard error: it is the variance (coloc warns when the
+  smallest p-value looks too large for that reason, and so does coloc_fast).
+* Do not expect a prior per variant: `--p1`, `--p2`, `--p12` are single numbers.
+* Do not compare default-mode output with R bit for bit; use `--exact` for that.
+
+# Part 2: improving this repository
+
+## Build and test
+
+```bash
+./build.sh                      # cargo build --release, then selftest
+cargo test --release            # the bundled answer key (tests/golden): 484 calls, every bit
+```
+
+No R is needed for the tests. The key is rebuilt, inside the container of the original
+(`container/original/coloc_original.def`), with
+`Rscript validation/golden/make_golden.R tests/golden`; nothing in `tests/golden` is edited
+by hand.
+
+## Which file holds what
+
+| File | Holds |
+|---|---|
+| `src/abf.rs` | `check_dataset`, `process.dataset`, `coloc.abf`, `finemap.abf`; `prepare_numeric` is the same without text, for the batch command |
+| `src/bf.rs` | `coloc.bf_bf`, `finemap.bf` |
+| `src/sens.rs` | the numbers of `sensitivity`, the rule parser, glibc's `log10` |
+| `src/rtext.rs` | R's order of names (`collate`, `sort_key`) and numbers as text (`format_r`) |
+| `src/batch.rs` | the batch command: reading, the rules of the pipeline, the fast and the plain path, threads |
+| `src/cli.rs`, `src/main.rs` | the single-call commands and the command line |
+| `src/tabix.rs`, `src/pread.rs`, `src/fread.rs` | reading a window of a bgzip table; numbers as `fread` reads them |
+| `src/selftest.rs` | `selftest`: cases of the key compiled into the program |
+| `r/coloc_fast.R` | the functions for R |
+| `tests/golden.rs`, `tests/collate.rs` | the comparison with the key; R's order of names, `fread` parsing |
+| `validation/golden/` | the scripts that make the key |
+| `validation/public/` | the public campaign: download, the pipeline in R, the comparisons |
+| `validation/bench/`, `validation/sampled.py` | the benchmarks; running a command with CPU time and memory sampled |
+| `docs/` | VALIDATION, BENCHMARKS, COLOC_NOTES (errors of the original), DETAILS |
+
+## Rules for a change
+
+* **A change to a code path that affects results comes with the validation rerun:** `cargo
+  test --release`, and for `src/abf.rs`, `src/batch.rs`, `src/fread.rs`, `src/rtext.rs` and
+  `src/tabix.rs` the public campaign in exact mode (`docs/VALIDATION.md`, "Running it").
+  The exact mode must stay identical; do not loosen a comparison.
+* **Speed-ups that keep the result** go into both modes. Check them against the plain path
+  (`COLOC_FAST_PLAIN=1 coloc_fast batch ...` must write the same file).
+* **A correction or a change that leaves coloc's path of operations** goes into the default
+  mode only, as a named switch that `--exact` turns off, with its count in
+  `docs/VALIDATION.md` ("The two modes compared") and its paragraph in
+  `docs/COLOC_NOTES.md` and in the README's folded section.
+* **Never call `f64::exp`, `ln`, `powf` or another function of the system's maths library in
+  code that produces results.** Use fast_core's (`fast_libm::Glibc`, `fast_rlib`,
+  `fast_rstats`); a function that is missing there is added there.
+* **No code that only one architecture can run** without a portable path beside it.
+* **Adding a bundled case:** add it to `validation/golden/make_golden.R`, rebuild the key in
+  the container, run `python3 validation/golden/check_inputs.py tests/golden`, commit both.
+  Only synthetic or public data.
+* **CI minutes:** 300 billed minutes a month. `ci.yml` runs once per pull request and on
+  main; `release.yml` builds the four platforms on a tag or by hand
+  (`gh workflow run release.yml --ref <branch>`); run it by hand before a release that
+  touches platform-specific code, not on every push.
+* **Releasing:** tag `vX.Y.Z` on a commit of main that CI has tested; `release.yml` attaches
+  the four binaries and pushes the Docker image; then build the Apptainer image locally from
+  a clean checkout of the tag (`apptainer build coloc_fast-X.Y.Z-x86_64.sif
+  container/coloc_fast.def`), run `selftest` in it, and attach it with its checksum.
+* Contributions: [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## What must never be written here
 

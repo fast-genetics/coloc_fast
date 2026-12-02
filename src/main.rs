@@ -10,8 +10,19 @@ const HELP: &str = "coloc_fast: colocalisation of two traits from summary statis
       --exact            the result of the R pipeline, bit for bit (numbers read as fread reads them)
       --digest           also the MD5 of everything coloc.abf returns, per pair
       --first N --last M only these loci of the list (1-based)
+      --threads N        loci side by side (default 1); the output does not depend on it
       --min-common N     pairs with fewer common variants are left out (default 50)
       --p1 X --p2 X --p12 X   the priors (defaults 1e-4, 1e-4, 1e-5)
+  coloc_fast abf --d1 TABLE --d2 TABLE --type1 quant|cc --type2 quant|cc [--n1 N --s1 S --sdy1 SD ...2] [--p1 --p2 --p12] [--out PREFIX]
+      coloc.abf() of two tables with the columns snp and beta, varbeta (or pvalues, MAF), optionally position, MAF, N
+  coloc_fast finemap --d TABLE --type quant|cc [--n --s --sdy] [--p1] [--out PREFIX]           finemap.abf()
+  coloc_fast bf --bf1 TABLE --bf2 TABLE [--p1 --p2 --p12 --overlap-min X --no-trim] [--out PREFIX]
+      coloc.bf_bf() of two matrices of log Bayes factors (one column per variant, one row per credible set)
+  coloc_fast finemap-bf --bf TABLE [--p1] [--out PREFIX]                                       finemap.bf()
+  coloc_fast sensitivity --summary PREFIX.summary.tsv --rule 'H4 > 0.5' [--npoints 100] [--out PREFIX]
+      the posteriors again over a grid of p12, and whether each passes the rule (the numbers of sensitivity())
+  Warnings and errors are the original's, on standard error; exit status 1 where the original stops.
+  --exact reads numbers as data.table::fread does; without --out the summary goes to standard output.
   coloc_fast version
 ";
 
@@ -24,12 +35,20 @@ fn main() {
         Some("version") | Some("--version") => println!("coloc_fast {}", env!("CARGO_PKG_VERSION")),
         Some("batch") => {
             let need = |n: &str| get(n).unwrap_or_else(|| { eprintln!("coloc_fast batch: {n} is required\n\n{HELP}"); std::process::exit(2) });
-            let o = batch::Options { digest: flag("--digest"), plain: std::env::var("COLOC_FAST_PLAIN").is_ok(), min_common: num("--min-common", 50.0) as usize, fread: flag("--exact"), p1: num("--p1", 1e-4), p2: num("--p2", 1e-4), p12: num("--p12", 1e-5) };
+            let threads = (num("--threads", 1.0) as usize).max(1);
+            rayon::ThreadPoolBuilder::new().num_threads(threads).build_global().ok();
+            let o = batch::Options { digest: flag("--digest"), threads: threads, plain: std::env::var("COLOC_FAST_PLAIN").is_ok(), min_common: num("--min-common", 50.0) as usize, fread: flag("--exact"), p1: num("--p1", 1e-4), p2: num("--p2", 1e-4), p12: num("--p12", 1e-5) };
             let first = num("--first", 1.0) as usize;
             let last = get("--last").map(|v| v.parse::<usize>().unwrap_or(usize::MAX));
             match batch::run(&need("--loci"), &need("--datasets"), &need("--out"), first, last, &o) {
                 Ok((loci, pairs)) => eprintln!("coloc_fast: {pairs} pairs of {loci} loci"),
                 Err(e) => { eprintln!("coloc_fast batch: {e}"); std::process::exit(2) }
+            }
+        }
+        Some(cmd @ ("abf" | "finemap" | "bf" | "finemap-bf" | "sensitivity")) => {
+            match coloc_fast::cli::run(cmd, &coloc_fast::cli::Args(a.clone())) {
+                Ok(status) => std::process::exit(status),
+                Err(e) => { eprintln!("coloc_fast {cmd}: {e}"); std::process::exit(2) }
             }
         }
         _ => { print!("{HELP}"); if a.is_empty() || a[0] == "--help" || a[0] == "-h" || a[0] == "help" { } else { std::process::exit(2) } }

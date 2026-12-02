@@ -44,7 +44,7 @@ fn port(case: &Case, call: &Call) -> Option<Outcome> {
             let (d1, d2) = (dataset(case, call, 1), dataset(case, call, 2));
             let obj = match coloc_abf(&d1, &d2, None, p("p1", 1e-4), p("p2", 1e-4), p("p12", 1e-5), &mut Vec::new()) { Ok(Value::List(o)) => o, _ => return None };
             let get = |n: &str| match o_get(&obj, n) { Value::Dbl(v, _) => v.clone(), _ => Vec::new() };
-            Some(outcome(w, coloc_fast::sens::sensitivity(&get("summary"), &get("priors"), call.arg("rule").unwrap_or(""), 100)))
+            Some(outcome(w, coloc_fast::sens::sensitivity(&get("summary"), &get("priors"), call.arg("rule").unwrap_or(""), 100, true)))
         }
         "coloc.bf_bf" | "finemap.bf" => {
             // a prior per variant is not ported

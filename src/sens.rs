@@ -133,7 +133,11 @@ fn prior_snp2hyp(nsnp: f64, p12: &[f64], p1: f64, p2: f64) -> Option<Matrix> {
 
 /// `sensitivity(obj, rule, npoints, doplot = FALSE)` for the result of coloc.abf: `summary` is
 /// nsnps and the five posteriors, `priors` p1, p2 and p12.
-pub fn sensitivity(summary: &[f64], priors: &[f64], rule: &str, npoints: usize) -> Result<Value, String> {
+/// `as_original`: the grid of p12 exactly as coloc 5.2.3 makes it. It ends at min(p1, p1), and
+/// its first value, 10^log10(p1 * p2), can fall just below p1 * p2, in which case the original
+/// stops ("non-numeric matrix extent"). Otherwise the grid ends at min(p1, p2) and its two
+/// ends are those numbers themselves.
+pub fn sensitivity(summary: &[f64], priors: &[f64], rule: &str, npoints: usize, as_original: bool) -> Result<Value, String> {
     if rule.is_empty() { return Err("please supply a rule to define colocalisation, eg 'H4 > thr' where thr is some probability of H4 that you accept as colocalisation".into()); }
     let mut ps = Parser { s: rule.as_bytes(), i: 0 };
     let expr = ps.or()?;
@@ -143,7 +147,9 @@ pub fn sensitivity(summary: &[f64], priors: &[f64], rule: &str, npoints: usize) 
     let pp = [summary[1], summary[2], summary[3], summary[4], summary[5]];
     if let V::Lgl(None) = eval(&expr, &pp) { return Err("missing value where TRUE/FALSE needed".into()); }
     // the original has min(p1, p1) here
-    let testp12: Vec<f64> = seq_len_out(log10(p1 * p2), log10(if p1 < p1 { p1 } else { p1 }), npoints).iter().map(|&e| r_pow(10.0, e)).collect();
+    let top = if as_original || p1 < p2 { p1 } else { p2 };
+    let mut testp12: Vec<f64> = seq_len_out(log10(p1 * p2), log10(top), npoints).iter().map(|&e| r_pow(10.0, e)).collect();
+    if !as_original && npoints > 0 { testp12[0] = p1 * p2; if npoints > 1 { testp12[npoints - 1] = top; } }
     let pr1 = prior_snp2hyp(summary[0], &testp12, p1, p2).ok_or("non-numeric matrix extent")?;
     let pr0 = prior_snp2hyp(summary[0], &[p12], p1, p2).ok_or("'data' must be of a vector type, was 'NULL'")?;
     let n = testp12.len();

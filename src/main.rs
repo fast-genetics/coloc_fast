@@ -23,6 +23,7 @@ const HELP: &str = "coloc_fast: colocalisation of two traits from summary statis
       the posteriors again over a grid of p12, and whether each passes the rule (the numbers of sensitivity())
   Warnings and errors are the original's, on standard error; exit status 1 where the original stops.
   --exact reads numbers as data.table::fread does; without --out the summary goes to standard output.
+  coloc_fast selftest      a few bundled cases against the stored results of the original, on this machine
   coloc_fast version
 ";
 
@@ -33,6 +34,7 @@ fn main() {
     let num = |n: &str, d: f64| get(n).map(|v| v.parse::<f64>().unwrap_or_else(|_| { eprintln!("coloc_fast: {n}: '{v}' is not a number"); std::process::exit(2) })).unwrap_or(d);
     match a.first().map(|s| s.as_str()) {
         Some("version") | Some("--version") => println!("coloc_fast {}", env!("CARGO_PKG_VERSION")),
+        Some("selftest") => std::process::exit(coloc_fast::selftest::run()),
         Some("batch") => {
             let need = |n: &str| get(n).unwrap_or_else(|| { eprintln!("coloc_fast batch: {n} is required\n\n{HELP}"); std::process::exit(2) });
             let threads = (num("--threads", 1.0) as usize).max(1);

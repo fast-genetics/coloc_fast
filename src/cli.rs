@@ -4,7 +4,7 @@
 //! `finemap-bf` and `sensitivity`. A dataset is a tab-separated table with coloc's own names
 //! for its columns (snp, position, beta, varbeta, pvalues, MAF, N), and the elements that are
 //! single values (type, N, s, sdY) are options.
-use crate::abf::{coloc_abf, finemap_abf, Dataset};
+use crate::abf::{coloc_abf_ordered, finemap_abf, Dataset};
 use crate::bf::{coloc_bf_bf, finemap_bf, Bf};
 use crate::fread::{parse_exact, parse_fread};
 use crate::sens::sensitivity;
@@ -119,7 +119,7 @@ pub fn run(cmd: &str, a: &Args) -> Result<i32, String> {
         "abf" => {
             a.check(&["--d1", "--d2", "--type1", "--type2", "--n1", "--n2", "--s1", "--s2", "--sdy1", "--sdy2", "--p1", "--p2", "--p12", "--out"], &["--exact"])?;
             let (d1, d2) = (read_dataset(a.need("--d1")?, a, "1", exact)?, read_dataset(a.need("--d2")?, a, "2", exact)?);
-            let v = coloc_abf(&d1, &d2, None, p("--p1", 1e-4)?, p("--p2", 1e-4)?, p("--p12", 1e-5)?, &mut w);
+            let v = coloc_abf_ordered(&d1, &d2, None, p("--p1", 1e-4)?, p("--p2", 1e-4)?, p("--p12", 1e-5)?, exact, &mut w);
             Ok(finish(w, v, a.get("--out"), "abf"))
         }
         "finemap" => {
@@ -143,7 +143,7 @@ pub fn run(cmd: &str, a: &Args) -> Result<i32, String> {
             let t = fast_base::Table::read(std::path::Path::new(a.need("--summary")?))?;
             let col = |n: &str| -> Result<f64, String> { t.col(n).and_then(|c| c.first()).map(|s| parse_exact(s)).ok_or_else(|| format!("the summary has no column '{n}' (it is the file written by `coloc_fast abf --out`)")) };
             let s = [col("nsnps")?, col("PP.H0.abf")?, col("PP.H1.abf")?, col("PP.H2.abf")?, col("PP.H3.abf")?, col("PP.H4.abf")?];
-            let v = sensitivity(&s, &[col("p1")?, col("p2")?, col("p12")?], a.get("--rule").unwrap_or(""), p("--npoints", 100.0)? as usize);
+            let v = sensitivity(&s, &[col("p1")?, col("p2")?, col("p12")?], a.get("--rule").unwrap_or(""), p("--npoints", 100.0)? as usize, exact);
             Ok(finish(w, v, a.get("--out"), "sensitivity"))
         }
         _ => Err(format!("unknown command '{cmd}'")),

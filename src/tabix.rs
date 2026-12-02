@@ -12,6 +12,11 @@ use std::fs::File;
 use std::io::Read;
 use crate::pread::ReadAt;
 
+/// For COLOC_FAST_PROFILE: the time spent inflating blocks and the bytes that came out.
+pub static PROFILE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+pub static INFLATE_NS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+pub static INFLATE_BYTES: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
 pub struct Tbi {
     col_seq: usize, col_beg: usize, meta: u8, zero_based: bool,
     refs: HashMap<String, usize>,
@@ -161,12 +166,14 @@ impl Tbi {
             let bsize = need;
             let block = &buf[(coff - buf_at) as usize..(coff - buf_at) as usize + bsize];
             let isize = u32::from_le_bytes(block[bsize - 4..].try_into().unwrap()) as usize;
+            let t0 = if PROFILE.load(std::sync::atomic::Ordering::Relaxed) { Some(std::time::Instant::now()) } else { None };
             data = if isize > 0 {
                 let opt = zune_inflate::DeflateOptions::default().set_size_hint(isize).set_limit(isize).set_confirm_checksum(false);
                 let d = zune_inflate::DeflateDecoder::new_with_options(&block[18..bsize - 8], opt).decode_deflate().map_err(|e| format!("decompressing a block: {e:?}"))?;
                 if d.len() != isize { return Err("a compressed block is damaged".into()); }
                 d
             } else { Vec::new() };
+            if let Some(t0) = t0 { INFLATE_NS.fetch_add(t0.elapsed().as_nanos() as u64, std::sync::atomic::Ordering::Relaxed); INFLATE_BYTES.fetch_add(data.len() as u64, std::sync::atomic::Ordering::Relaxed); }
             let mut pos = uoff.min(data.len());
             uoff = 0;
             while pos < data.len() {

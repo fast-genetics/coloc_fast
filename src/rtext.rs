@@ -49,6 +49,18 @@ pub fn collate(a: &str, b: &str) -> Ordering {
     Ordering::Equal
 }
 
+/// A key whose order as bytes is the order `collate` gives to the names: the first-level
+/// weights, a zero, then the case marks. Sorting many names by such keys is quicker than
+/// comparing them pair by pair. For names of which `collatable` is true.
+pub fn sort_key(s: &str) -> Vec<u8> {
+    let w = weights();
+    let mut k = Vec::with_capacity(2 * s.len() + 1);
+    k.extend(s.bytes().map(|c| w[(c & 127) as usize].0));
+    k.push(0);
+    k.extend(s.bytes().map(|c| w[(c & 127) as usize].1));
+    k
+}
+
 /// A double as R writes it with at most `digits` significant digits: `as.character(x)` is
 /// `format_r(x, 15)`, and `format(x, digits = 5)` of one number is `format_r(x, 5)`. Fixed
 /// notation unless the scientific one is shorter.

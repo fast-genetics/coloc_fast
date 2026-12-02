@@ -9,7 +9,7 @@ use fast_base::{is_na, Frame, Value, NA_REAL};
 use fast_libm::Glibc;
 use fast_rlib::nmath::{pnorm, qnorm};
 use fast_rstats::linalg::Matrix;
-use fast_rstats::stats::{lm, sum};
+use fast_rstats::stats::{lm_one_pass, sum};
 use std::collections::HashMap;
 
 /// A dataset as coloc takes it: a list of named elements, in the order they were given
@@ -155,7 +155,7 @@ fn sdy_est(vbeta: &[f64], maf: &[f64], n: &[f64], w: &mut Vec<String>) -> Result
     if vbeta.is_empty() || maf.is_empty() || n.is_empty() { return Err("0 (non-NA) cases".into()); }
     let oneover: Vec<f64> = vbeta.iter().map(|v| 1.0 / v).collect();
     let nvx: Vec<f64> = (0..len).map(|i| 2.0 * n[i % n.len()] * maf[i % maf.len()] * (1.0 - maf[i % maf.len()])).collect();
-    let m = lm(&Matrix::new(oneover.len(), 1, oneover), &nvx, None, false)?;
+    let m = lm_one_pass(&Matrix::new(oneover.len(), 1, oneover), &nvx, None, false)?;      // lm, bit for bit, without its search of the dropped rows
     let cf = m.coefficients[0];
     if cf.is_nan() { return Err(NA_IN_IF.into()); }
     if cf < 0.0 { return Err("estimated sdY is negative - this can happen with small datasets, or those with errors.  A reasonable estimate of sdY is required to continue.".into()); }
@@ -229,7 +229,7 @@ fn dbl(f: &Frame, name: &str) -> Vec<f64> { match f.get(name) { Some(Value::Dbl(
 /// `merge(df1, df2)` as coloc.abf calls it: the rows whose names (and positions, when both
 /// tables have them) are in both tables, sorted by that key as R's `order()` sorts text.
 /// Returns the row numbers in the two tables and the key columns.
-pub fn merge_rows(df1: &Frame, df2: &Frame) -> Result<(Vec<usize>, Vec<usize>, Vec<String>), String> {
+pub fn merge_rows(df1: &Frame, df2: &Frame, r_order: bool) -> Result<(Vec<usize>, Vec<usize>, Vec<String>), String> {
     let by: Vec<String> = df1.cols.iter().map(|(n, _)| n.clone()).filter(|n| df2.get(n).is_some()).collect();
     let key = |f: &Frame, other: &Frame| -> Vec<String> {
         let parts: Vec<Vec<String>> = by.iter().map(|n| {
@@ -245,15 +245,19 @@ pub fn merge_rows(df1: &Frame, df2: &Frame) -> Result<(Vec<usize>, Vec<usize>, V
     let mut at: HashMap<&str, usize> = HashMap::with_capacity(k2.len());
     for (i, k) in k2.iter().enumerate() { at.entry(k.as_str()).or_insert(i); }
     let mut rows: Vec<(usize, usize)> = k1.iter().enumerate().filter_map(|(i, k)| at.get(k.as_str()).map(|&j| (i, j))).collect();
-    if let Some(bad) = rows.iter().map(|&(i, _)| &k1[i]).find(|k| !collatable(k)) {
-        return Err(format!("the name '{bad}' has a character outside ASCII: the order R gives to such names is not ported"));
+    if r_order {
+        if let Some(bad) = rows.iter().map(|&(i, _)| &k1[i]).find(|k| !collatable(k)) {
+            return Err(format!("the name '{bad}' has a character outside ASCII: the order R gives to such names is not ported (without --exact the rows stay in the order of the first table and any name will do)"));
+        }
+        rows.sort_by(|a, b| collate(&k1[a.0], &k1[b.0]));
     }
-    rows.sort_by(|a, b| collate(&k1[a.0], &k1[b.0]));
     Ok((rows.iter().map(|r| r.0).collect(), rows.iter().map(|r| r.1).collect(), by))
 }
 
 /// `coloc.abf(dataset1, dataset2, MAF, p1, p2, p12)`. Warnings go to `w` in the order R gives them.
-pub fn coloc_abf(d1: &Dataset, d2: &Dataset, maf: Option<&Value>, p1: f64, p2: f64, p12: f64, w: &mut Vec<String>) -> Result<Value, String> {
+/// `r_order`: the joined rows in the order R's merge() gives them (the exact mode); otherwise in
+/// the order of the first dataset, which needs no sorting and no rule for the order of names.
+pub fn coloc_abf_ordered(d1: &Dataset, d2: &Dataset, maf: Option<&Value>, p1: f64, p2: f64, p12: f64, r_order: bool, w: &mut Vec<String>) -> Result<Value, String> {
     let (mut d1, mut d2) = (d1.clone(), d2.clone());
     if let Some(m) = maf {
         if !d1.has("MAF") { d1.set("MAF", m.clone()); }
@@ -263,8 +267,12 @@ pub fn coloc_abf(d1: &Dataset, d2: &Dataset, maf: Option<&Value>, p1: f64, p2: f
     let (df1, df2) = checked_pair(&c1, &c2, w)?;
     let p1 = adjust_prior(p1, df1.nrow(), "1", w);
     let p2 = adjust_prior(p2, df2.nrow(), "2", w);
-    let (i1, i2, by) = merge_rows(df1, df2)?;
+    let (i1, i2, by) = merge_rows(df1, df2, r_order)?;
     finish(df1, df2, &i1, &i2, &by, p1, p2, p12, w)
+}
+/// `coloc.abf()` exactly as the original: the joined rows in the order of merge().
+pub fn coloc_abf(d1: &Dataset, d2: &Dataset, maf: Option<&Value>, p1: f64, p2: f64, p12: f64, w: &mut Vec<String>) -> Result<Value, String> {
+    coloc_abf_ordered(d1, d2, maf, p1, p2, p12, true, w)
 }
 
 /// One dataset after `check_dataset` and `process.dataset`, with what each of them said. A

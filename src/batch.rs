@@ -17,6 +17,7 @@ use std::io::{BufRead, BufReader, Write};
 
 pub struct Options {
     pub digest: bool,
+    pub threads: usize,
     /// no shortcuts: the general coloc.abf on datasets with their names (always so with `digest`)
     pub plain: bool,
     pub min_common: usize,
@@ -90,19 +91,24 @@ pub fn run(loci_path: &str, datasets_path: &str, out_path: &str, first: usize, l
     let need = |t: &fast_base::Table, c: &str, p: &str| t.col(c).cloned().ok_or_else(|| format!("{p}: no column '{c}'"));
     let (rid, chr, start, end, sumstats) = (need(&loci, "region_id", loci_path)?, need(&loci, "chr", loci_path)?, need(&loci, "start", loci_path)?, need(&loci, "end", loci_path)?, need(&loci, "sumstats", loci_path)?);
     let (tissue, path) = (need(&sets, "tissue", datasets_path)?, need(&sets, "path", datasets_path)?);
-    let mut tables: HashMap<String, Table> = HashMap::new();
-    let mut out = std::io::BufWriter::new(File::create(out_path).map_err(|e| format!("cannot write {out_path}: {e}"))?);
-    let wr = |out: &mut std::io::BufWriter<File>, f: &[String]| -> Result<(), String> { writeln!(out, "{}", f.join("\t")).map_err(|e| e.to_string()) };
-    wr(&mut out, &["region_id", "tissue", "gene", "status", "n1", "n2", "nsnps", "H0", "H1", "H2", "H3", "H4", "PP.H4", "priors", "n_warnings", "warnings_md5", "results_md5", "message"].map(String::from))?;
-    let (mut n_pairs, mut n_loci) = (0usize, 0usize);
-    let prof = std::env::var("COLOC_FAST_PROFILE").is_ok();
-    let mut t = [0f64; 6];      // read GWAS, read QTL, GWAS dataset, gene dataset, join, result
-    let mut clock = std::time::Instant::now();
-    let mut lap = |k: usize, t: &mut [f64; 6]| { if prof { t[k] += clock.elapsed().as_secs_f64(); clock = std::time::Instant::now(); } };
     let last = last.unwrap_or(rid.len()).min(rid.len());
-    for li in first.saturating_sub(1)..last {
+    let mut tables: HashMap<String, Table> = HashMap::new();
+    for p in sumstats[first.saturating_sub(1).min(last)..last].iter().chain(path.iter()) { if !tables.contains_key(p) { tables.insert(p.clone(), Table::open(p)?); } }
+    let tables = &tables;
+    let mut out = std::io::BufWriter::new(File::create(out_path).map_err(|e| format!("cannot write {out_path}: {e}"))?);
+    writeln!(out, "{}", ["region_id", "tissue", "gene", "status", "n1", "n2", "nsnps", "H0", "H1", "H2", "H3", "H4", "PP.H4", "priors", "n_warnings", "warnings_md5", "results_md5", "message"].join("\t")).map_err(|e| e.to_string())?;
+    let prof = std::env::var("COLOC_FAST_PROFILE").is_ok();
+    // one locus: its rows of output, the number of pairs, whether the GWAS has statistics there, and the seconds per phase
+    let locus = |li: usize| -> Result<(Vec<String>, usize, bool, [f64; 6]), String> {
+        let mut lines: Vec<String> = Vec::new();
+        let wr = |lines: &mut Vec<String>, f: &[String]| -> Result<(), String> { lines.push(f.join("\t")); Ok(()) };
+        let out = &mut lines;
+        let mut n_pairs = 0usize;
+        let mut t = [0f64; 6];      // read GWAS, read QTL, GWAS dataset, gene dataset, join, result
+        let mut clock = std::time::Instant::now();
+        let mut lap = |k: usize, t: &mut [f64; 6]| { if prof { t[k] += clock.elapsed().as_secs_f64(); clock = std::time::Instant::now(); } };
+        {
         let (lo, hi): (u64, u64) = (start[li].parse().map_err(|_| format!("{loci_path}: start '{}'", start[li]))?, end[li].parse().map_err(|_| format!("{loci_path}: end '{}'", end[li]))?);
-        if !tables.contains_key(&sumstats[li]) { tables.insert(sumstats[li].clone(), Table::open(&sumstats[li])?); }
         let gt = &tables[&sumstats[li]];
         let p = &sumstats[li];
         let (c_chr, c_pos, c_ea, c_oa, c_b, c_se, c_f, c_n) = (gt.col("chromosome", p)?, gt.col("base_pair_location", p)?, gt.col("effect_allele", p)?, gt.col("other_allele", p)?,
@@ -126,10 +132,8 @@ pub fn run(loci_path: &str, datasets_path: &str, out_path: &str, first: usize, l
             Ok(())
         })?;
         lap(0, &mut t);
-        if g_lines == 0 { continue; }
-        n_loci += 1;
+        if g_lines == 0 { return Ok((Vec::new(), 0, false, t)); }
         for si in 0..tissue.len() {
-            if !tables.contains_key(&path[si]) { tables.insert(path[si].clone(), Table::open(&path[si])?); }
             let et = &tables[&path[si]];
             let q = &path[si];
             let (e_gene, e_chr, e_pos, e_ref, e_alt, e_maf, e_b, e_se, e_an) = (et.col("molecular_trait_id", q)?, et.col("chromosome", q)?, et.col("position", q)?, et.col("ref", q)?, et.col("alt", q)?,
@@ -223,7 +227,7 @@ pub fn run(loci_path: &str, datasets_path: &str, out_path: &str, first: usize, l
                             f.extend([w.len().to_string(), "-".to_string(), "-".to_string(), String::new()]);
                         }
                     }
-                    wr(&mut out, &f)?;
+                    wr(out, &f)?;
                 }
                 continue;
             }
@@ -290,7 +294,7 @@ pub fn run(loci_path: &str, datasets_path: &str, out_path: &str, first: usize, l
                 })();
                 lap(5, &mut t);
                 match result {
-                    Err(e) => { let mut f = head; f.extend(["error".to_string(), e.replace('\n', "\\n")]); wr(&mut out, &f)?; }
+                    Err(e) => { let mut f = head; f.extend(["error".to_string(), e.replace('\n', "\\n")]); wr(out, &f)?; }
                     Ok((s, pr, digest)) => {
                         let mut f = head;
                         f.extend(["ok".to_string(), gsnp.len().to_string(), rows.len().to_string(), format!("{}", s[0] as u64)]);
@@ -301,10 +305,27 @@ pub fn run(loci_path: &str, datasets_path: &str, out_path: &str, first: usize, l
                         f.push(if o.digest && !w.is_empty() { md5_lines(&w) } else { "-".to_string() });
                         f.push(digest);
                         f.push(String::new());
-                        wr(&mut out, &f)?;
+                        wr(out, &f)?;
                     }
                 }
             }
+        }
+    }
+        Ok((lines, n_pairs, true, t))
+    };
+    // loci in pieces of 64: each piece on all threads, written in the order of the list
+    let todo: Vec<usize> = (first.saturating_sub(1)..last).collect();
+    let (mut n_pairs, mut n_loci, mut t) = (0usize, 0usize, [0f64; 6]);
+    for piece in todo.chunks(64) {
+        let done: Vec<Result<(Vec<String>, usize, bool, [f64; 6]), String>> = if o.threads > 1 {
+            use rayon::prelude::*;
+            piece.par_iter().map(|&li| locus(li)).collect()
+        } else { piece.iter().map(|&li| locus(li)).collect() };
+        for d in done {
+            let (lines, np, any, tt) = d?;
+            for l in lines { writeln!(out, "{l}").map_err(|e| e.to_string())?; }
+            n_pairs += np; n_loci += any as usize;
+            for k in 0..6 { t[k] += tt[k]; }
         }
     }
     out.flush().map_err(|e| e.to_string())?;

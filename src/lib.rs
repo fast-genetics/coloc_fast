@@ -4,6 +4,7 @@
 pub mod abf;
 pub mod batch;
 pub mod bf;
+pub mod cli;
 pub mod fread;
 pub mod pread;
 pub mod tabix;

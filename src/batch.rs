@@ -6,7 +6,7 @@
 //! validation/public/stock_pipeline.R, which the exact mode reproduces pair for pair.
 use crate::abf::{adjust_prior, checked_pair, finish, prepare, prepare_numeric, summary_of, Dataset, Numeric, Prepared};
 use crate::fread::{parse_exact, parse_fread};
-use crate::rtext::{collatable, collate, format_r, sort_key};
+use fast_rstats::text::{collatable, collate, format_real, sort_key};
 use crate::tabix::Tbi;
 use fast_base::value::dump_lines;
 use fast_base::{hex, Value, NA_REAL};
@@ -245,7 +245,7 @@ pub fn run(loci_path: &str, datasets_path: &str, out_path: &str, first: usize, l
                         Ok((s, pr)) => {
                             f.extend(["ok".to_string(), keep.len().to_string(), rows.len().to_string(), format!("{}", s[0] as u64)]);
                             f.extend(s[1..].iter().map(|&v| hex(v)));
-                            f.push(format_r(s[5], 6));
+                            f.push(format_real(s[5], 6));
                             f.push(pr.iter().map(|&v| hex(v)).collect::<Vec<_>>().join(" "));
                             f.extend([w.len().to_string(), "-".to_string(), "-".to_string(), String::new()]);
                         }
@@ -323,7 +323,7 @@ pub fn run(loci_path: &str, datasets_path: &str, out_path: &str, first: usize, l
                         let mut f = head;
                         f.extend(["ok".to_string(), gsnp.len().to_string(), rows.len().to_string(), format!("{}", s[0] as u64)]);
                         f.extend(s[1..].iter().map(|&v| hex(v)));
-                        f.push(format_r(s[5], 6));
+                        f.push(format_real(s[5], 6));
                         f.push(pr.iter().map(|&v| hex(v)).collect::<Vec<_>>().join(" "));
                         f.push(w.len().to_string());
                         f.push(if o.digest && !w.is_empty() { md5_lines(&w) } else { "-".to_string() });

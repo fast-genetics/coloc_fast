@@ -4,7 +4,7 @@
 //! operation for operation: the same checks in the same order with the same messages, the
 //! same sums in R's long double, the maths functions of the pinned platform, and the rows of
 //! the joined table in the order `merge()` gives them.
-use crate::rtext::{collatable, collate, format_r};
+use fast_rstats::text::{as_character as r_as_character, collatable, collate, format_real};
 use fast_base::{is_na, Frame, Value, NA_REAL};
 use fast_libm::Glibc;
 use fast_rlib::nmath::{pnorm, qnorm};
@@ -62,7 +62,7 @@ fn as_character(v: &Value) -> Vec<String> {
     match v {
         Value::Str(x, _) => x.iter().map(|s| s.clone().unwrap_or_else(|| "NA".into())).collect(),
         Value::Int(x, _) => x.iter().map(|s| s.map(|i| i.to_string()).unwrap_or_else(|| "NA".into())).collect(),
-        Value::Dbl(x, _) => x.iter().map(|&s| format_r(s, 15)).collect(),
+        Value::Dbl(x, _) => x.iter().map(|&s| r_as_character(s)).collect(),
         Value::Lgl(x, _) => x.iter().map(|s| match s { Some(true) => "TRUE".into(), Some(false) => "FALSE".into(), None => "NA".into() }).collect(),
         _ => Vec::new(),
     }
@@ -128,7 +128,7 @@ pub fn check_dataset_req(d: &Dataset, suffix: &str, req: &[&str], w: &mut Vec<St
     };
     let minp = rmin(&p, w);
     if gt(minp, 1e-6)? {
-        w.push(format!("minimum p value is: {}\nIf this is what you expected, this is not a problem.\nIf this is not as small as you expected, please check you supplied var(beta) and not sd(beta) for the varbeta argument. If that's not the explanation, please check the 02_data vignette.", format_r(minp, 5)));
+        w.push(format!("minimum p value is: {}\nIf this is what you expected, this is not a problem.\nIf this is not as small as you expected, please check you supplied var(beta) and not sd(beta) for the varbeta argument. If that's not the explanation, please check the 02_data vignette.", format_real(minp, 5)));
     }
     if ty == "quant" && !has("sdY") && !(has("MAF") && has("N")) {
         return Err(format!("dataset {suffix}: must give sdY for type quant, or, if sdY unknown, MAF and N so it can be estimated"));
@@ -255,7 +255,7 @@ pub fn merge_rows(df1: &Frame, df2: &Frame, r_order: bool) -> Result<(Vec<usize>
         let parts: Vec<Vec<String>> = by.iter().map(|n| {
             // the two tables are bound before the key is pasted, so an integer column becomes double when the other is
             match (f.get(n).unwrap(), other.get(n).unwrap()) {
-                (Value::Int(x, _), Value::Dbl(..)) => x.iter().map(|v| format_r(v.map(|i| i as f64).unwrap_or(NA_REAL), 15)).collect(),
+                (Value::Int(x, _), Value::Dbl(..)) => x.iter().map(|v| r_as_character(v.map(|i| i as f64).unwrap_or(NA_REAL))).collect(),
                 (v, _) => as_character(v),
             }
         }).collect();
@@ -343,7 +343,7 @@ pub fn prepare_numeric(d: &Numeric, k: &str) -> Prepared {
         let minp = rmin(&p, &mut wc);
         match gt(minp, 1e-6) {
             Err(e) => return fail(wc, e),
-            Ok(true) => wc.push(format!("minimum p value is: {}\nIf this is what you expected, this is not a problem.\nIf this is not as small as you expected, please check you supplied var(beta) and not sd(beta) for the varbeta argument. If that's not the explanation, please check the 02_data vignette.", format_r(minp, 5))),
+            Ok(true) => wc.push(format!("minimum p value is: {}\nIf this is what you expected, this is not a problem.\nIf this is not as small as you expected, please check you supplied var(beta) and not sd(beta) for the varbeta argument. If that's not the explanation, please check the 02_data vignette.", format_real(minp, 5))),
             Ok(false) => {}
         }
     }

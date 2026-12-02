@@ -75,6 +75,7 @@ results exactly, errors included, for reproducing an existing analysis.
 | What was compared with coloc 5.2.3 in R 4.3.3 | How much | Different |
 |---|---:|---:|
 | Everything `coloc.abf`, `finemap.abf`, `coloc.bf_bf`, `finemap.bf`, `check_dataset` and `sensitivity` return, warnings and errors included, on synthetic data | 484 calls | **0** |
+| `coloc.susie`, with the two SuSiE fits made by susie_fast | 38 calls | **0** |
 | 800 GWAS loci of four studies against every gene of three GTEx tissues: the summary of `coloc.abf` | 72,825 pairs | **0** |
 | The same pairs: the whole per-variant table (by its MD5) and every warning | 72,825 pairs | **0** |
 | The MHC in 24 windows | 5,570 pairs | **0** |
@@ -83,7 +84,7 @@ results exactly, errors included, for reproducing an existing analysis.
 This is the exact mode on Linux x86-64, the reference platform, where "the same" means every
 bit of every number. The other three platforms are tested for every release against the same
 stored results and are identical too, because coloc_fast takes nothing from the machine: the
-long-double sums, `exp`, `log` and the order of names are its own. Every row can be
+long-double sums, `exp`, `log` and the order of names come with it (from fast_core). Every row can be
 reproduced from public or synthetic data: [docs/VALIDATION.md](docs/VALIDATION.md).
 
 <a name="errors-that-are-fixed"></a>
@@ -120,14 +121,14 @@ coloc 5.2.3 does not give five probabilities. Long form: [docs/COLOC_NOTES.md](d
 | `batch` | `coloc.abf()` for every gene of every QTL dataset in every GWAS locus | `--loci`, `--datasets`, `--out`; `--threads`, `--min-common`, `--first`, `--last`, `--p1`, `--p2`, `--p12`, `--digest` |
 | `abf` | `coloc.abf()` | `--d1`, `--d2` (tables with `snp` and `beta`, `varbeta` or `pvalues`, `MAF`; optionally `position`, `N`), `--type1`, `--type2`, `--n1`, `--s1`, `--sdy1` and the same with 2, the priors, `--out` |
 | `finemap` | `finemap.abf()` | `--d`, `--type`, `--n`, `--s`, `--sdy`, `--p1`, `--out` |
-| `bf` | `coloc.bf_bf()`, the step of `coloc.susie()` after the two SuSiE fits | `--bf1`, `--bf2` (log Bayes factors, one row per credible set), the priors, `--overlap-min`, `--no-trim`, `--out` |
+| `susie` | `coloc.susie()`: a SuSiE fit of each trait, then every pair of their credible sets | `--d1`, `--d2`, `--ld` (the LD matrix as a table; `--ld2`), types and N as for `abf`, the priors, `--overlap-min`, `--no-trim`, `--seed`, `--susie-fast`, `--susie-args`, `--out`. Needs the [susie_fast](https://github.com/fast-genetics/susie_fast) program for the fits |
+| `bf` | `coloc.bf_bf()`, the step of `coloc.susie()` after the two SuSiE fits, for fits that exist already | `--bf1`, `--bf2` (log Bayes factors, one row per credible set), the priors, `--overlap-min`, `--no-trim`, `--out` |
 | `finemap-bf` | `finemap.bf()` | `--bf`, `--p1`, `--out` |
 | `sensitivity` | the numbers of `sensitivity()` | `--summary` (written by `abf`), `--rule`, `--npoints`, `--out` |
 | `selftest` | | |
 
-`--exact` on any of them. Not available: `coloc.signals()` and `finemap.signals()`,
-`runsusie()` (run the fits with [susie_fast](https://github.com/fast-genetics/susie_fast) or
-susieR), the plots, a prior per variant, other column names in `batch`. From R:
+`--exact` on any of them. Not available: `coloc.signals()` and `finemap.signals()`, the
+plots, a prior per variant, other column names in `batch`. From R:
 [`r/coloc_fast.R`](r/coloc_fast.R). Everything in detail: [AGENTS.md](AGENTS.md).
 
 </details>
@@ -136,7 +137,7 @@ susieR), the plots, a prior per variant, other column names in `batch`. From R:
 <summary><b>How it was validated</b></summary>
 
 The original is coloc 5.2.3 in R 4.3.3 with the reference BLAS, pinned in a container
-([`container/original/`](container/original)). Its output on 484 calls with synthetic data
+([`container/original/`](container/original)). Its output on 522 calls with synthetic data
 is stored in the repository with every bit of every number (`tests/golden`), 60 of them calls
 that stop with an error; `cargo test` compares all of it without R. On public data, a
 pipeline in R ran `coloc.abf` for 72,825 pairs of a GWAS locus and a gene (four GWAS, three
@@ -206,12 +207,12 @@ time around the calls: reading, subsetting and joining tables, and building data
 
 * In scope is colocalisation from summary statistics from start to end: reading the tables,
   matching the variants, `coloc.abf` with both forms of input and both trait types,
-  `finemap.abf`, the colocalisation of credible sets from their Bayes factors
-  (`coloc.bf_bf`, `finemap.bf`), and the numbers of `sensitivity`.
+  `finemap.abf`, `coloc.susie` (the fits by susie_fast) and the colocalisation of credible
+  sets from their Bayes factors (`coloc.bf_bf`, `finemap.bf`), and the numbers of
+  `sensitivity`.
 * Out of scope, with the reason: the plots (presentation); `coloc.signals` and
   `finemap.signals` (the conditioning method that `coloc.susie` replaced, with an answer key
-  of its own to build); the SuSiE fit inside `coloc.susie` (it is susie_fast's and susieR's;
-  `bf` takes their Bayes factors); `findends`, `findpeaks` and the simulation helpers (not
+  of its own to build); `findends`, `findpeaks` and the simulation helpers (not
   run at scale); a prior per variant (no defined result in coloc 5.2.3). Each can be
   proposed as an addition.
 * `batch` reads GWAS tables in the harmonised format of the GWAS Catalog and QTL tables in
@@ -229,7 +230,7 @@ time around the calls: reading, subsetting and joining tables, and building data
 | Original | [coloc](https://github.com/chr1swallace/coloc) 5.2.3, by Chris Wallace, Claudia Giambartolomei and Vincent Plagnol |
 | Licence of the original | GPL (version 2 or 3) |
 | What was ported | `src/abf.rs`, `src/bf.rs` and `src/sens.rs` follow coloc's `R/claudia.R`, `R/check.R`, `R/susie.R` and `R/sensitivity.R`, operation for operation. Nothing was written from the papers alone |
-| Other code followed | R 4.3.3 (GPL-2 or later): the order of names and numbers as text. glibc 2.39: `log10`. [fast_core](https://github.com/fast-genetics/fast_core) for R's sums, `lm`, the normal distribution and the maths functions; the table reader of susie_fast (notices in [THIRD_PARTY.md](THIRD_PARTY.md)) |
+| Other code followed | [fast_core](https://github.com/fast-genetics/fast_core) 0.3.0 for everything of R and of the C library that the results rest on (long-double sums, `lm`, the normal distribution, the maths functions, the order of names and `merge()`, numbers as text); susie_fast for the SuSiE fits of `coloc.susie` and for the table reader (notices in [THIRD_PARTY.md](THIRD_PARTY.md)) |
 | Licence of coloc_fast | GPL-3.0-or-later |
 
 The method is colocalisation by approximate Bayes factors, by Giambartolomei, Wallace and

@@ -12,11 +12,12 @@ public or synthetic data.
 | Bundled answer key: `coloc.abf`, `finemap.abf`, `check_dataset` | 392 calls | 392 | **0** |
 | Bundled answer key: `coloc.bf_bf`, `finemap.bf` | 72 calls | 72 | **0** |
 | Bundled answer key: `sensitivity` | 20 calls | 20 | **0** |
+| Bundled answer key: `coloc.susie`, the two SuSiE fits by susie_fast 2.2.0 | 38 calls | 38 | **0** |
 | Public campaign: 800 GWAS loci against every gene of three tissues, summary of `coloc.abf` | 72,825 pairs | 72,825 | **0** |
 | The same pairs, the whole table `coloc.abf` returns (by its MD5) and every warning | 72,825 pairs | 72,825 | **0** |
 | The hard case: the MHC in 24 windows | 5,570 pairs | 5,570 | **0** |
 
-Of the 484 calls of the bundled key, 60 stop with an error in the original; coloc_fast stops
+Of the 522 calls of the bundled key, 60 stop with an error in the original; coloc_fast stops
 with the same message. Nine more calls of the key give a prior per
 variant to `coloc.bf_bf`, which coloc 5.2.3 does not turn into five probabilities
 ([COLOC_NOTES.md](COLOC_NOTES.md), point 2); they are not ported and not counted.
@@ -66,7 +67,7 @@ and, in the run with digests, the MD5 of the warnings and of the whole per-varia
 **Platforms.** Linux x86-64 is the reference platform, and everything above was run there.
 coloc_fast takes nothing from the machine: the sums are R's long-double sums in integer
 arithmetic, `exp`, `log` and `pow` are fast_core's copies of glibc's, and the order of names
-is its own table. The binaries for Linux arm64, macOS arm64 and Windows x86-64 are built
+is fast_core's table. The binaries for Linux arm64, macOS arm64 and Windows x86-64 are built
 and tested natively for every release (`release.yml`): the whole bundled key and `selftest`
 must give the reference's bits there too, with no tolerance. Rules per column are therefore
 not needed: every reported number is identical on all four platforms.
@@ -84,6 +85,7 @@ Synthetic data only.
 | `finemap_*` | 5 | `finemap.abf` on four kinds of signal and on 10,050 variants |
 | `bf_*` | 11 | `coloc.bf_bf` and `finemap.bf`: one to ten credible sets per trait, with and without the column `null`, partial and no overlap of the variants, trimming by `overlap.min`, flat, extreme and negative Bayes factors |
 | `sens_*` | 4 | `sensitivity` with five rules, one of them empty |
+| `susie_*` | 10 | `coloc.susie` on two traits with their LD matrix (120 to 400 variants, 300 or 400 people): a shared signal, distinct signals, two and three signals, no signal in one or in both traits, strong signals, and long blocks of near-perfect LD, whose credible sets have more than 100 variants so that susieR computes their purity on a random sample (two seeds); priors, trimming, `cc`, `sdY`, the second table in another order. These cases need the susie_fast program (`SUSIE_FAST=/path/susie_fast cargo test --release`); without it the test lists them as not run, which is the case in CI while susie_fast's release is not public |
 | `collate` | 1 | R's own `order()` of 6,107 names, of pairs of name and position as `merge()` keys them, and `as.character()` of awkward numbers |
 
 The inputs have six significant digits, and `validation/golden/check_inputs.py` verifies
@@ -141,7 +143,7 @@ threshold. The bound of the first change is the size of the change of the input,
 The bundled key, without R:
 
 ```bash
-cargo test --release            # 484 calls against the stored results of the original
+SUSIE_FAST=/path/to/susie_fast cargo test --release      # 522 calls against the stored results of the original (484 without susie_fast)
 target/release/coloc_fast selftest
 ```
 

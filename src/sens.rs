@@ -4,38 +4,11 @@
 //! probabilities again for a hundred values of p12 between p1 * p2 and p1, and whether each
 //! passes a rule such as "H4 > 0.5". The plots are not made.
 use fast_base::{Frame, Value};
-use fast_libm::Glibc;
+use fast_libm::log10;
 use fast_rlib::nmath::r_pow;
 use fast_rstats::linalg::Matrix;
 use fast_rstats::stats::density::seq_len_out;
 use fast_rstats::stats::row_sums;
-
-/// `log10(x)` of glibc (sysdeps/ieee754/dbl-64/e_log10.c), which R calls: built on its `log`.
-/// PROVISIONAL PLACE: a function of the C library, to move to fast_core with the others.
-pub fn log10(x: f64) -> f64 {
-    const TWO54: f64 = 1.80143985094819840000e+16;
-    const IVLN10: f64 = 4.34294481903251816668e-01;
-    const LOG10_2HI: f64 = 3.01029995663611771306e-01;
-    const LOG10_2LO: f64 = 3.69423907715893078616e-13;
-    let mut x = x;
-    let mut hx = x.to_bits() as i64;
-    let mut k: i64 = 0;
-    if hx < 0x0010_0000_0000_0000 {
-        if hx & 0x7fff_ffff_ffff_ffff == 0 { return -TWO54 / x.abs(); }
-        if hx < 0 { return (x - x) / (x - x); }
-        k -= 54;
-        x *= TWO54;
-        hx = x.to_bits() as i64;
-    }
-    if hx >= 0x7ff0_0000_0000_0000 { return x + x; }
-    k += (hx >> 52) - 1023;
-    let i = ((k as u64) & 0x8000_0000_0000_0000) >> 63;
-    let hx = (hx & 0x000f_ffff_ffff_ffff) | ((0x3ff - i as i64) << 52);
-    let y = (k + i as i64) as f64;
-    let x = f64::from_bits(hx as u64);
-    let z = y * LOG10_2LO + IVLN10 * x.glibc_ln();
-    z + y * LOG10_2HI
-}
 
 /// A rule over H0 to H4: numbers, + - * /, comparisons, & and |, parentheses.
 #[derive(Debug, Clone)]
@@ -166,27 +139,4 @@ pub fn sensitivity(summary: &[f64], priors: &[f64], rule: &str, npoints: usize, 
     f.push("p12", Value::dbl(testp12));
     f.push("pass", Value::Lgl(pass, None));
     Ok(Value::Frame(f))
-}
-
-/// Against the system's log10 where the system library is glibc 2.28 or newer (see fast_core's fast_libm).
-#[cfg(all(test, target_os = "linux", target_env = "gnu"))]
-mod tests {
-    extern "C" { fn log10(x: f64) -> f64; fn gnu_get_libc_version() -> *const std::ffi::c_char; }
-    #[test]
-    fn log10_has_the_bits_of_glibc() {
-        let v = unsafe { std::ffi::CStr::from_ptr(gnu_get_libc_version()) }.to_string_lossy().into_owned();
-        let minor: u32 = v.split('.').nth(1).and_then(|m| m.parse().ok()).unwrap_or(0);
-        if minor < 28 { eprintln!("glibc {v}: not the reference library, comparison skipped"); return; }
-        let mut s = 0x243f6a8885a308d3u64;
-        let mut next = move || { s ^= s << 13; s ^= s >> 7; s ^= s << 17; s };
-        for k in 0..3_000_000u32 {
-            let x = match k % 3 { 0 => f64::from_bits(next() >> 1), 1 => (next() >> 11) as f64 / (1u64 << 53) as f64 * 1e-3, _ => f64::from_bits(next() >> 12) };
-            let (a, b) = (super::log10(x), unsafe { log10(x) });
-            assert!(a.to_bits() == b.to_bits() || (a.is_nan() && b.is_nan()), "log10({x:e}): {a:e} against {b:e}");
-        }
-        for x in [0.0, -0.0, 1.0, 10.0, 1e-8, 1e-9, f64::INFINITY, f64::NAN, -1.0, 5e-324] {
-            let (a, b) = (super::log10(x), unsafe { log10(x) });
-            assert!(a.to_bits() == b.to_bits() || (a.is_nan() && b.is_nan()), "log10({x:e})");
-        }
-    }
 }

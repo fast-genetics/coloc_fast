@@ -283,6 +283,52 @@ pub fn prepare(d: &Dataset, k: &str) -> Prepared {
         Ok(()) => { let df = process_dataset(d, &format!("df{k}"), &mut wp); Prepared { warn_check: wc, err_check: None, warn_process: wp, df } }
     }
 }
+/// The numeric part of a dataset given as effects and their variances with MAF and one N:
+/// what the batch command makes for a GWAS locus and for a gene.
+pub struct Numeric<'a> {
+    pub beta: &'a [f64],
+    pub varbeta: &'a [f64],
+    pub maf: &'a [f64],
+    pub n: f64,
+    pub quant: bool,
+}
+/// `prepare` for a dataset whose elements are, in this order, snp, position, beta, varbeta, MAF,
+/// N and type, when the names are known to be unique and neither they nor the positions are
+/// missing: the same checks in the same order with the same messages, the same numbers, and
+/// no text. The table it returns has the four numeric columns only. The p-values of the
+/// check are needed only to say whether the smallest is above 1e-6; when some |z| is 6 or
+/// more it is not (2 pnorm(-6) is 2e-9), and they are not computed.
+pub fn prepare_numeric(d: &Numeric, k: &str) -> Prepared {
+    let (mut wc, mut wp) = (Vec::new(), Vec::new());
+    let fail = |wc: Vec<String>, e: String| Prepared { warn_check: wc, err_check: Some(e), warn_process: Vec::new(), df: Err(String::new()) };
+    for (name, v) in [("beta", d.beta), ("varbeta", d.varbeta), ("MAF", d.maf), ("N", std::slice::from_ref(&d.n))] {
+        if v.iter().any(|x| x.is_nan()) { return fail(wc, format!("dataset {k}: {name} contains missing values")); }
+    }
+    if d.maf.iter().any(|&x| x <= 0.0 || x >= 1.0) { return fail(wc, format!("dataset {k}: MAF should be a numeric, strictly >0 & <1")); }
+    if d.varbeta.iter().any(|&x| x < 0.0) { wc.push("NaNs produced".into()); }
+    let z: Vec<f64> = d.beta.iter().zip(d.varbeta).map(|(&b, &v)| b / v.sqrt()).collect();
+    let mut big = false;
+    let mut odd = z.is_empty();
+    for &v in &z { if v.is_nan() { odd = true; } else if v.abs() >= 6.0 { big = true; } }
+    if odd || !big {
+        let p: Vec<f64> = z.iter().map(|&z| pnorm(-z.abs(), 0.0, 1.0, true, false) * 2.0).collect();
+        let minp = rmin(&p, &mut wc);
+        match gt(minp, 1e-6) {
+            Err(e) => return fail(wc, e),
+            Ok(true) => wc.push(format!("minimum p value is: {}\nIf this is what you expected, this is not a problem.\nIf this is not as small as you expected, please check you supplied var(beta) and not sd(beta) for the varbeta argument. If that's not the explanation, please check the 02_data vignette.", format_r(minp, 5))),
+            Ok(false) => {}
+        }
+    }
+    let sdy = if d.quant { match sdy_est(d.varbeta, d.maf, std::slice::from_ref(&d.n), &mut wp) { Ok(s) => s, Err(e) => return Prepared { warn_check: wc, err_check: None, warn_process: wp, df: Err(e) } } } else { 1.0 };
+    if d.varbeta.iter().any(|&x| x < 0.0) { wp.push("NaNs produced".into()); }
+    let sd_prior = if d.quant { 0.15 * sdy } else { 0.2 };
+    let sp2 = sd_prior * sd_prior;
+    let r: Vec<f64> = d.varbeta.iter().map(|&v| sp2 / (sp2 + v)).collect();
+    let l: Vec<f64> = r.iter().zip(&z).map(|(&r, &z)| 0.5 * ((1.0 - r).glibc_ln() + (r * (z * z)))).collect();
+    let mut df = Frame::new();
+    df.push(format!("V.df{k}"), Value::dbl(d.varbeta.to_vec())); df.push(format!("z.df{k}"), Value::dbl(z)); df.push(format!("r.df{k}"), Value::dbl(r)); df.push(format!("lABF.df{k}"), Value::dbl(l));
+    Prepared { warn_check: wc, err_check: None, warn_process: wp, df: Ok(df) }
+}
 /// The warnings and the first error of the two datasets in the order coloc.abf meets them:
 /// both checks, then both tables of Bayes factors.
 pub fn checked_pair<'a>(c1: &'a Prepared, c2: &'a Prepared, w: &mut Vec<String>) -> Result<(&'a Frame, &'a Frame), String> {

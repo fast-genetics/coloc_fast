@@ -24,7 +24,7 @@ fn main() {
         Some("version") | Some("--version") => println!("coloc_fast {}", env!("CARGO_PKG_VERSION")),
         Some("batch") => {
             let need = |n: &str| get(n).unwrap_or_else(|| { eprintln!("coloc_fast batch: {n} is required\n\n{HELP}"); std::process::exit(2) });
-            let o = batch::Options { digest: flag("--digest"), min_common: num("--min-common", 50.0) as usize, fread: flag("--exact"), p1: num("--p1", 1e-4), p2: num("--p2", 1e-4), p12: num("--p12", 1e-5) };
+            let o = batch::Options { digest: flag("--digest"), plain: std::env::var("COLOC_FAST_PLAIN").is_ok(), min_common: num("--min-common", 50.0) as usize, fread: flag("--exact"), p1: num("--p1", 1e-4), p2: num("--p2", 1e-4), p12: num("--p12", 1e-5) };
             let first = num("--first", 1.0) as usize;
             let last = get("--last").map(|v| v.parse::<usize>().unwrap_or(usize::MAX));
             match batch::run(&need("--loci"), &need("--datasets"), &need("--out"), first, last, &o) {

@@ -13,6 +13,8 @@ fast_rlib = { git = "https://github.com/fast-genetics/fast_core", tag = "v0.2.0"
 fast_rstats = { git = "https://github.com/fast-genetics/fast_core", tag = "v0.2.0" }
 
 flate2 = "1"
+zune-inflate = { version = "0.2", default-features = false }
+memchr = "2"
 md-5 = "0.10"
 
 [profile.release]

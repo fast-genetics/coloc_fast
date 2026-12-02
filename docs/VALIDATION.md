@@ -1,0 +1,163 @@
+# Validation of coloc_fast
+
+The claim: in exact mode (`--exact`) coloc_fast returns what coloc 5.2.3 returns in R, with
+every bit of every number, the same warnings and the same errors. This page says what was
+compared, on what, with which result, and how to repeat it. Everything here was run on
+public or synthetic data.
+
+## Results
+
+| What was compared with coloc 5.2.3 | How much | Identical | Different |
+|---|---:|---:|---:|
+| Bundled answer key: `coloc.abf`, `finemap.abf`, `check_dataset` | 392 calls | 392 | **0** |
+| Bundled answer key: `coloc.bf_bf`, `finemap.bf` | 72 calls | 72 | **0** |
+| Bundled answer key: `sensitivity` | 20 calls | 20 | **0** |
+| Public campaign: 800 GWAS loci against every gene of three tissues, summary of `coloc.abf` | 72,825 pairs | 72,825 | **0** |
+| The same pairs, the whole table `coloc.abf` returns (by its MD5) and every warning | 72,825 pairs | 72,825 | **0** |
+| The hard case: the MHC in 24 windows | 5,570 pairs | 5,570 | **0** |
+
+Of the 484 calls of the bundled key, 60 stop with an error in the original; coloc_fast stops
+with the same message. Nine more calls of the key give a prior per
+variant to `coloc.bf_bf`, which coloc 5.2.3 does not turn into five probabilities
+([COLOC_NOTES.md](COLOC_NOTES.md), point 2); they are not ported and not counted.
+
+The other ways through coloc_fast, on the 72,825 pairs:
+
+| Check | Result |
+|---|---|
+| The plain path (`COLOC_FAST_PLAIN=1`: the general `coloc.abf` on datasets with their names, no shortcut) against the fast path | the same output file |
+| Four threads against one | the same output file, in both modes |
+| The default mode against the exact mode | 66 pairs with another last digit, largest difference 3e-15; no other difference (see below) |
+
+## The original
+
+coloc 5.2.3 (CRAN, `coloc_5.2.3.tar.gz`, SHA-256
+`259dbd9613d809aa60ad148f6e187249642510f0dbbd15a50b25588d9a426150`) and susieR 0.14.2 in
+R 4.3.3 of Ubuntu 24.04, x86-64, with the reference BLAS and LAPACK 3.12.0, glibc 2.39, and
+the locale `C.UTF-8`. This is the installation the shared library
+[fast_core](https://github.com/fast-genetics/fast_core) is pinned to.
+[`container/original/coloc_original.def`](../container/original/coloc_original.def) builds
+it as an Apptainer image, without root:
+
+```bash
+apptainer build coloc_original.sif container/original/coloc_original.def
+```
+
+**The original against itself.** `coloc.abf` has no random numbers and no threads. What its
+result depends on besides its input is the session: the collation of the locale, which
+decides the order of the rows that `merge()` returns, and the functions `exp`, `log` and
+`pnorm` of the C library and of R. The reference is therefore "R 4.3.3 in a UTF-8 locale on
+Linux x86-64 with glibc 2.28 or newer", and the exact mode is identical to it. The two runs
+of the public campaign with the original (one with digests, one timed, hours apart) gave the
+same 72,825 summaries.
+
+## What is compared
+
+For a call of a function, everything it returns: every element of the list or data frame,
+every number written with all its bits in C99 hexadecimal, the warnings in their order, and
+the message if it stops. A comparison is a comparison of text; the first differing line is
+reported with its position (`tests/golden.rs`, through the harness of fast_core).
+
+For a pair of the public campaign: the status, the number of joined variants, the five
+posterior probabilities and the three priors with all their bits, the number of warnings,
+and, in the run with digests, the MD5 of the warnings and of the whole per-variant table
+(`validation/public/compare.py`).
+
+**Platforms.** Linux x86-64 is the reference platform, and everything above was run there.
+coloc_fast takes nothing from the machine: the sums are R's long-double sums in integer
+arithmetic, `exp`, `log` and `pow` are fast_core's copies of glibc's, and the order of names
+is its own table. The binaries for Linux arm64, macOS arm64 and Windows x86-64 are built
+and tested natively for every release (`release.yml`): the whole bundled key and `selftest`
+must give the reference's bits there too, with no tolerance. Rules per column are therefore
+not needed: every reported number is identical on all four platforms.
+
+## The bundled answer key
+
+`tests/golden`, made by [`validation/golden/make_golden.R`](../validation/golden/make_golden.R)
+inside the container of the original; `cargo test` compares all of it without R installed.
+Synthetic data only.
+
+| Group | Cases | What they cover |
+|---|---:|---|
+| `abf_*` | 36 | six kinds of signal (shared, distinct, none, weak, strong, extreme) with three styles of variant names; 13 calls each: `sdY` given or estimated, `quant` and `cc`, effects or p-values or one of each, priors, with and without positions, a common MAF. Tables that overlap in part and come in another order, with five styles of names. Positions that differ between the tables, positions as doubles. 10,050 variants, where the priors are adjusted. One, two and three variants. Unusual numbers (zero effects, tiny and huge variances, p-values down to 5e-324). Six sizes of the smallest p-value, which decide a warning and its text |
+| `err_*` | 17 | missing values, duplicated names, MAF and p-values out of range, negative and zero variances, no common variant, infinite effects; and 24 calls with wrong arguments (no type, no `sdY`, no N, `s` out of range, priors of 0 and 1) |
+| `finemap_*` | 5 | `finemap.abf` on four kinds of signal and on 10,050 variants |
+| `bf_*` | 11 | `coloc.bf_bf` and `finemap.bf`: one to ten credible sets per trait, with and without the column `null`, partial and no overlap of the variants, trimming by `overlap.min`, flat, extreme and negative Bayes factors |
+| `sens_*` | 4 | `sensitivity` with five rules, one of them empty |
+| `collate` | 1 | R's own `order()` of 6,107 names, of pairs of name and position as `merge()` keys them, and `as.character()` of awkward numbers |
+
+The inputs have six significant digits, and `validation/golden/check_inputs.py` verifies
+that the text of every input file reads back to exactly the numbers the original ran on
+(263,316 numbers).
+
+## The public campaign
+
+**Data.** Four GWAS from the GWAS Catalog, harmonised tables: LDL cholesterol
+(GCST90239658), triglycerides (GCST90239664), total cholesterol (GCST90239676) and coronary
+artery disease (GCST90132314, a case-control study). eQTL summary statistics of GTEx v8 from
+the eQTL Catalogue for three tissues: subcutaneous adipose (QTD000116), liver (QTD000266)
+and whole blood (QTD000356). All bgzip-compressed and tabix-indexed.
+
+**Loci.** 800 windows around the lead variants of the four GWAS, of 200 kb, 500 kb and 1 Mb
+([`validation/public/loci.tsv`](../validation/public/loci.tsv), the loci of susie_fast's public campaign; 481 Mb in all).
+
+**Pairs.** For every locus and tissue, every gene with eQTL statistics in the window: one
+call of `coloc.abf` per gene, if at least 50 of its variants are also in the GWAS. That is
+72,825 pairs, with 50 to several thousand common variants each.
+
+**The pipeline in R** ([`validation/public/stock_pipeline.R`](../validation/public/stock_pipeline.R)),
+which the batch command reproduces rule for rule:
+
+* a window is read from each table with `tabix` and `data.table::fread`;
+* rows with a missing effect or standard error, a standard error of 0, or an allele
+  frequency of 0 or 1 are left out;
+* a variant is named `chromosome:position:ref:alt` as the eQTL table has it; a GWAS row
+  takes that name if its two alleles match in either order; a name that occurs twice in a
+  dataset is kept once (the first row);
+* GWAS dataset: `beta`, `varbeta` (the squared standard error), `MAF` (the smaller of the
+  effect allele frequency and its complement), `N` (the largest `n` of the window),
+  `type = "cc"` if the table has a column `cases`, else `"quant"`; `sdY` is not given, so
+  coloc estimates it;
+* gene dataset: `beta`, `varbeta`, `MAF`, `N` (half the largest allele number), `type = "quant"`;
+* `coloc.abf(dataset1, dataset2)` with the default priors.
+
+## The two modes compared
+
+The default mode differs from the exact mode in three named ways. Counted on the 72,825
+pairs of the campaign (`validation/public/compare_modes.py`) and on the bundled key:
+
+| Change | What differs | Runs that differ | Largest difference | Discrete differences |
+|---|---|---:|---:|---:|
+| Numbers are read as the nearest double, not as `fread` reads them | inputs by one unit in the last place, in about one number in a few thousand | 66 of 72,825 pairs | 3e-15 in a posterior probability (relative 3e-14) | 0 |
+| The joined rows stay in the order of the first dataset instead of R's order of names | the order of the rows of the per-variant table, and the order of the sums | 0 of 72,825 pairs (added to the first change, the same 66 differ) | 0 | 0 |
+| The grid of `sensitivity()` runs from `p1*p2` to `min(p1, p2)` exactly | the grid; whether the call stops | 4 of 16 calls of the bundled key stop in exact mode and run by default | not comparable | the stop itself |
+
+There is no discrete result in `coloc.abf` that a last digit could change: no selection, no
+threshold. The bound of the first change is the size of the change of the input, 1 part in
+2^53 per number, carried through sums of a few thousand terms.
+
+## Running it
+
+The bundled key, without R:
+
+```bash
+cargo test --release            # 484 calls against the stored results of the original
+target/release/coloc_fast selftest
+```
+
+The public campaign needs the container of the original (or R 4.3.3 with coloc 5.2.3 and
+data.table), tabix, and about 15 GB for the seven tables (`validation/public/01_download.sh <dir>` fetches them
+and writes the two lists):
+
+```bash
+# loci.tsv: region_id chr start end sumstats      datasets.tsv: tissue path
+apptainer exec coloc_original.sif Rscript validation/public/stock_pipeline.R loci.tsv datasets.tsv stock.tsv 1 800 digest
+coloc_fast batch --loci loci.tsv --datasets datasets.tsv --out fast.tsv --exact --digest
+python3 validation/public/compare.py stock.tsv fast.tsv
+coloc_fast batch --loci loci.tsv --datasets datasets.tsv --out default.tsv
+coloc_fast batch --loci loci.tsv --datasets datasets.tsv --out exact.tsv --exact
+python3 validation/public/compare_modes.py exact.tsv default.tsv
+```
+
+The bundled key is rebuilt with `Rscript validation/golden/make_golden.R tests/golden`
+inside the container.

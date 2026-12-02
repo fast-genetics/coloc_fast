@@ -61,7 +61,7 @@ pub fn read_bf(path: &str) -> Result<Bf, String> {
 }
 fn cell(v: &Value, i: usize) -> String {
     match v {
-        Value::Dbl(x, _) => { let y = x[i]; if fast_base::is_na(y) { "NA".into() } else if y.is_nan() { "NaN".into() } else if y.is_infinite() { if y > 0.0 { "Inf".into() } else { "-Inf".into() } } else { format!("{y}") } }
+        Value::Dbl(x, _) => { let y = x[i]; if fast_base::is_na(y) { "NA".into() } else if y.is_nan() { "NaN".into() } else if y.is_infinite() { if y > 0.0 { "Inf".into() } else { "-Inf".into() } } else if y != 0.0 && (y.abs() < 1e-4 || y.abs() >= 1e16) { format!("{y:e}") } else { format!("{y}") } }
         Value::Int(x, _) => x[i].map(|k| k.to_string()).unwrap_or_else(|| "NA".into()),
         Value::Lgl(x, _) => match x[i] { Some(true) => "TRUE".into(), Some(false) => "FALSE".into(), None => "NA".into() },
         Value::Str(x, _) => x[i].clone().unwrap_or_else(|| "NA".into()),

@@ -4,12 +4,12 @@
 //! has statistics in the locus, read straight from the tabix-indexed tables. The rules (which
 //! rows are used, how variants are matched, what N is) are those of the R pipeline in
 //! validation/public/stock_pipeline.R, which the exact mode reproduces pair for pair.
-use crate::abf::{adjust_prior, checked_pair, finish, prepare, summary_of, Dataset, Prepared};
+use crate::abf::{adjust_prior, checked_pair, finish, prepare, prepare_numeric, summary_of, Dataset, Numeric, Prepared};
 use crate::fread::{parse_exact, parse_fread};
 use crate::rtext::{collatable, collate, format_r};
 use crate::tabix::Tbi;
 use fast_base::value::dump_lines;
-use fast_base::{hex, Frame, Value, NA_REAL};
+use fast_base::{hex, Value, NA_REAL};
 use md5::{Digest, Md5};
 use std::collections::{HashMap, HashSet};
 use std::fs::File;
@@ -17,6 +17,8 @@ use std::io::{BufRead, BufReader, Write};
 
 pub struct Options {
     pub digest: bool,
+    /// no shortcuts: the general coloc.abf on datasets with their names (always so with `digest`)
+    pub plain: bool,
     pub min_common: usize,
     /// read numbers as data.table::fread does (the exact mode) or as the nearest double
     pub fread: bool,
@@ -42,6 +44,22 @@ impl Table {
     }
 }
 fn na(s: &str) -> bool { s == "NA" || s.is_empty() }
+/// The fields of a tab-separated line whose column numbers are in `want` (ascending), "" for a missing one.
+fn fields<'a, const N: usize>(line: &'a [u8], want: &[usize; N], order: &[usize; N]) -> Result<[&'a str; N], String> {
+    let mut out = [""; N];
+    let (mut col, mut start, mut k) = (0usize, 0usize, 0usize);
+    for tab in memchr::memchr_iter(b'\t', line).chain(std::iter::once(line.len())) {
+        if col == want[order[k]] {
+            out[order[k]] = std::str::from_utf8(&line[start..tab]).map_err(|e| e.to_string())?;
+            k += 1;
+            if k == N { break; }
+        }
+        col += 1; start = tab + 1;
+    }
+    Ok(out)
+}
+/// The order in which the wanted columns come in the file.
+fn by_position<const N: usize>(want: &[usize; N]) -> [usize; N] { let mut o: [usize; N] = std::array::from_fn(|i| i); o.sort_by_key(|&i| want[i]); o }
 fn md5_lines(lines: &[String]) -> String {
     let mut h = Md5::new();
     for l in lines { h.update(l.as_bytes()); h.update(b"\n"); }
@@ -77,6 +95,10 @@ pub fn run(loci_path: &str, datasets_path: &str, out_path: &str, first: usize, l
     let wr = |out: &mut std::io::BufWriter<File>, f: &[String]| -> Result<(), String> { writeln!(out, "{}", f.join("\t")).map_err(|e| e.to_string()) };
     wr(&mut out, &["region_id", "tissue", "gene", "status", "n1", "n2", "nsnps", "H0", "H1", "H2", "H3", "H4", "PP.H4", "priors", "n_warnings", "warnings_md5", "results_md5", "message"].map(String::from))?;
     let (mut n_pairs, mut n_loci) = (0usize, 0usize);
+    let prof = std::env::var("COLOC_FAST_PROFILE").is_ok();
+    let mut t = [0f64; 6];      // read GWAS, read QTL, GWAS dataset, gene dataset, join, result
+    let mut clock = std::time::Instant::now();
+    let mut lap = |k: usize, t: &mut [f64; 6]| { if prof { t[k] += clock.elapsed().as_secs_f64(); clock = std::time::Instant::now(); } };
     let last = last.unwrap_or(rid.len()).min(rid.len());
     for li in first.saturating_sub(1)..last {
         let (lo, hi): (u64, u64) = (start[li].parse().map_err(|_| format!("{loci_path}: start '{}'", start[li]))?, end[li].parse().map_err(|_| format!("{loci_path}: end '{}'", end[li]))?);
@@ -89,18 +111,21 @@ pub fn run(loci_path: &str, datasets_path: &str, out_path: &str, first: usize, l
         // the GWAS rows of the window that the pipeline keeps
         let (mut g_k1, mut g_k2, mut g_pos, mut g_b, mut g_v, mut g_maf, mut g_n) = (Vec::new(), Vec::new(), Vec::new(), Vec::new(), Vec::new(), Vec::new(), Vec::new());
         let mut g_lines = 0usize;
+        let gw = [c_chr, c_pos, c_ea, c_oa, c_b, c_se, c_f, c_n];
+        let go = by_position(&gw);
         gt.tbi.query_each(&gt.file, &chr[li], lo, hi, |line| {
             g_lines += 1;
-            let f: Vec<&str> = std::str::from_utf8(line).map_err(|e| e.to_string())?.split('\t').collect();
-            let get = |c: usize| f.get(c).copied().unwrap_or("");
-            let (b, se, eaf) = (parse(get(c_b)), parse(get(c_se)), parse(get(c_f)));
-            if na(get(c_b)) || na(get(c_se)) || na(get(c_f)) || b.is_nan() || se.is_nan() || eaf.is_nan() || !(se > 0.0) || !(eaf > 0.0 && eaf < 1.0) { return Ok(()); }
-            g_k1.push(format!("{}:{}:{}:{}", get(c_chr), get(c_pos), get(c_oa), get(c_ea)));
-            g_k2.push(format!("{}:{}:{}:{}", get(c_chr), get(c_pos), get(c_ea), get(c_oa)));
-            g_pos.push(get(c_pos).parse::<i32>().map_err(|_| format!("{p}: position '{}'", get(c_pos)))?);
-            g_b.push(b); g_v.push(se * se); g_maf.push(if 1.0 - eaf < eaf { 1.0 - eaf } else { eaf }); g_n.push(if na(get(c_n)) { f64::NAN } else { parse(get(c_n)) });
+            let [f_chr, f_pos, f_ea, f_oa, f_b, f_se, f_f, f_n] = fields(line, &gw, &go)?;
+            if na(f_b) || na(f_se) || na(f_f) { return Ok(()); }
+            let (b, se, eaf) = (parse(f_b), parse(f_se), parse(f_f));
+            if b.is_nan() || se.is_nan() || eaf.is_nan() || !(se > 0.0) || !(eaf > 0.0 && eaf < 1.0) { return Ok(()); }
+            g_k1.push([f_chr, f_pos, f_oa, f_ea].join(":"));
+            g_k2.push([f_chr, f_pos, f_ea, f_oa].join(":"));
+            g_pos.push(f_pos.parse::<i32>().map_err(|_| format!("{p}: position '{f_pos}'"))?);
+            g_b.push(b); g_v.push(se * se); g_maf.push(if 1.0 - eaf < eaf { 1.0 - eaf } else { eaf }); g_n.push(if na(f_n) { f64::NAN } else { parse(f_n) });
             Ok(())
         })?;
+        lap(0, &mut t);
         if g_lines == 0 { continue; }
         n_loci += 1;
         for si in 0..tissue.len() {
@@ -113,20 +138,97 @@ pub fn run(loci_path: &str, datasets_path: &str, out_path: &str, first: usize, l
             let mut genes: Vec<(String, Vec<usize>)> = Vec::new();
             let mut gene_at: HashMap<String, usize> = HashMap::new();
             let mut e_lines = 0usize;
+            let ew = [e_gene, e_chr, e_pos, e_ref, e_alt, e_maf, e_b, e_se, e_an];
+            let eo = by_position(&ew);
             et.tbi.query_each(&et.file, &chr[li], lo, hi, |line| {
                 e_lines += 1;
-                let f: Vec<&str> = std::str::from_utf8(line).map_err(|e| e.to_string())?.split('\t').collect();
-                let get = |c: usize| f.get(c).copied().unwrap_or("");
-                let (b, se, maf) = (parse(get(e_b)), parse(get(e_se)), parse(get(e_maf)));
-                if na(get(e_b)) || na(get(e_se)) || na(get(e_maf)) || b.is_nan() || se.is_nan() || maf.is_nan() || !(se > 0.0) || !(maf > 0.0 && maf < 1.0) { return Ok(()); }
-                let k = *gene_at.entry(get(e_gene).to_string()).or_insert_with(|| { genes.push((get(e_gene).to_string(), Vec::new())); genes.len() - 1 });
+                let [f_gene, f_chr, f_pos, f_ref, f_alt, f_maf, f_b, f_se, f_an] = fields(line, &ew, &eo)?;
+                if na(f_b) || na(f_se) || na(f_maf) { return Ok(()); }
+                let (b, se, maf) = (parse(f_b), parse(f_se), parse(f_maf));
+                if b.is_nan() || se.is_nan() || maf.is_nan() || !(se > 0.0) || !(maf > 0.0 && maf < 1.0) { return Ok(()); }
+                let k = match gene_at.get(f_gene) { Some(&k) => k, None => { genes.push((f_gene.to_string(), Vec::new())); gene_at.insert(f_gene.to_string(), genes.len() - 1); genes.len() - 1 } };
                 genes[k].1.push(x_key.len());
-                x_key.push(format!("{}:{}:{}:{}", get(e_chr), get(e_pos), get(e_ref), get(e_alt)));
-                x_pos.push(get(e_pos).parse::<i32>().map_err(|_| format!("{q}: position '{}'", get(e_pos)))?);
-                x_b.push(b); x_v.push(se * se); x_maf.push(maf); x_an.push(if na(get(e_an)) { f64::NAN } else { parse(get(e_an)) });
+                x_key.push([f_chr, f_pos, f_ref, f_alt].join(":"));
+                x_pos.push(f_pos.parse::<i32>().map_err(|_| format!("{q}: position '{f_pos}'"))?);
+                x_b.push(b); x_v.push(se * se); x_maf.push(maf); x_an.push(if na(f_an) { f64::NAN } else { parse(f_an) });
                 Ok(())
             })?;
+            lap(1, &mut t);
             if e_lines == 0 { continue; }
+            if !(o.digest || o.plain) {
+                // The fast path: variants are numbers, not names. Every variant of the QTL window gets
+                // an id; a GWAS row takes the id of the name it would be given; the join is on ids.
+                const NONE: u32 = u32::MAX;
+                let mut id_of: HashMap<&str, u32> = HashMap::with_capacity(x_key.len());
+                let mut names: Vec<&str> = Vec::new();
+                let x_id: Vec<u32> = x_key.iter().map(|k| { let n = names.len() as u32; *id_of.entry(k.as_str()).or_insert_with(|| { names.push(k.as_str()); n }) }).collect();
+                let mut g_row_of_id = vec![NONE; names.len()];
+                let mut unmatched: HashSet<&str> = HashSet::new();
+                let (mut keep, mut keep_id) = (Vec::new(), Vec::new());
+                for i in 0..g_k1.len() {
+                    match id_of.get(g_k1[i].as_str()).or_else(|| id_of.get(g_k2[i].as_str())) {
+                        Some(&id) => if g_row_of_id[id as usize] == NONE { g_row_of_id[id as usize] = keep.len() as u32; keep.push(i); keep_id.push(id); },
+                        None => if unmatched.insert(g_k1[i].as_str()) { keep.push(i); keep_id.push(NONE); },
+                    }
+                }
+                let (gb, gv, gm): (Vec<f64>, Vec<f64>, Vec<f64>) = (keep.iter().map(|&i| g_b[i]).collect(), keep.iter().map(|&i| g_v[i]).collect(), keep.iter().map(|&i| g_maf[i]).collect());
+                let c1 = prepare_numeric(&Numeric { beta: &gb, varbeta: &gv, maf: &gm, n: max_or_na(keep.iter().map(|&i| g_n[i])), quant: !cc }, "1");
+                let l1_all = lbf(&c1, "lABF.df1");
+                // the place of each matched GWAS row in R's order of the keys of the join (name and position)
+                let matched: Vec<usize> = (0..keep.len()).filter(|&r| keep_id[r] != NONE).collect();
+                let keys: Vec<String> = matched.iter().map(|&r| format!("{}\r{}", names[keep_id[r] as usize], g_pos[keep[r]])).collect();
+                let all_ascii = keys.iter().all(|k| collatable(k));
+                let mut order: Vec<usize> = (0..matched.len()).collect();
+                order.sort_by(|&a, &b| collate(&keys[a], &keys[b]));
+                let mut rank = vec![0u32; keep.len()];
+                for (r, &m) in order.iter().enumerate() { rank[matched[m]] = r as u32; }
+                lap(2, &mut t);
+                let mut stamp = vec![NONE; names.len()];
+                let (mut rows, mut xb, mut xv, mut xm, mut pairs, mut l1, mut l2): (Vec<usize>, Vec<f64>, Vec<f64>, Vec<f64>, Vec<(u32, u32, u32)>, Vec<f64>, Vec<f64>) = Default::default();
+                for (gi, (gene, all_rows)) in genes.iter().enumerate() {
+                    rows.clear();
+                    for &r in all_rows { let id = x_id[r] as usize; if stamp[id] != gi as u32 { stamp[id] = gi as u32; rows.push(r); } }
+                    let n_common = rows.iter().filter(|&&r| g_row_of_id[x_id[r] as usize] != NONE).count();
+                    if n_common < o.min_common { continue; }
+                    n_pairs += 1;
+                    xb.clear(); xv.clear(); xm.clear();
+                    for &r in &rows { xb.push(x_b[r]); xv.push(x_v[r]); xm.push(x_maf[r]); }
+                    let c2 = prepare_numeric(&Numeric { beta: &xb, varbeta: &xv, maf: &xm, n: max_or_na(rows.iter().map(|&r| x_an[r])) / 2.0, quant: true }, "2");
+                    lap(3, &mut t);
+                    let mut w = Vec::new();
+                    let result = (|| -> Result<([f64; 6], [f64; 3]), String> {
+                        let (_, df2) = checked_pair(&c1, &c2, &mut w)?;
+                        let p1 = adjust_prior(o.p1, keep.len(), "1", &mut w);
+                        let p2 = adjust_prior(o.p2, rows.len(), "2", &mut w);
+                        if !all_ascii { return Err("a variant name has a character outside ASCII: the order R gives to such names is not ported".into()); }
+                        let Some(Value::Dbl(l2_all, _)) = df2.get("lABF.df2") else { return Err("internal".into()) };
+                        pairs.clear();
+                        for (j, &r) in rows.iter().enumerate() { let g = g_row_of_id[x_id[r] as usize]; if g != NONE { pairs.push((rank[g as usize], g, j as u32)); } }
+                        pairs.sort_unstable();
+                        l1.clear(); l2.clear();
+                        for &(_, g, j) in pairs.iter() { l1.push(l1_all[g as usize]); l2.push(l2_all[j as usize]); }
+                        lap(4, &mut t);
+                        let (s, p12) = summary_of(&l1, &l2, p1, p2, o.p12, &mut w)?;
+                        Ok((s, [p1, p2, p12]))
+                    })();
+                    lap(5, &mut t);
+                    let mut f = vec![rid[li].clone(), tissue[si].clone(), gene.clone()];
+                    match result {
+                        Err(e) => f.extend(["error".to_string(), e.replace('\n', "\\n")]),
+                        Ok((s, pr)) => {
+                            f.extend(["ok".to_string(), keep.len().to_string(), rows.len().to_string(), format!("{}", s[0] as u64)]);
+                            f.extend(s[1..].iter().map(|&v| hex(v)));
+                            f.push(format_r(s[5], 6));
+                            f.push(pr.iter().map(|&v| hex(v)).collect::<Vec<_>>().join(" "));
+                            f.extend([w.len().to_string(), "-".to_string(), "-".to_string(), String::new()]);
+                        }
+                    }
+                    wr(&mut out, &f)?;
+                }
+                continue;
+            }
+            // The plain path: the datasets as the R pipeline builds them, names and all, through
+            // the general coloc.abf. It is what --digest needs, and what the fast path is checked against.
             // the GWAS dataset for this tissue: each variant named as the QTL table names it
             let keys: HashSet<&str> = x_key.iter().map(|s| s.as_str()).collect();
             let mut seen: HashSet<&str> = HashSet::new();
@@ -149,6 +251,7 @@ pub fn run(loci_path: &str, datasets_path: &str, out_path: &str, first: usize, l
             for (r, &i) in order.iter().enumerate() { rank[i] = r; }
             let at1: HashMap<&str, usize> = key1.iter().enumerate().map(|(i, k)| (k.as_str(), i)).collect();
             let gset: HashSet<&str> = gsnp.iter().copied().collect();
+            lap(2, &mut t);
             for (gene, rows) in &genes {
                 let mut seen2: HashSet<&str> = HashSet::new();
                 let rows: Vec<usize> = rows.iter().copied().filter(|&r| seen2.insert(x_key[r].as_str())).collect();
@@ -158,6 +261,7 @@ pub fn run(loci_path: &str, datasets_path: &str, out_path: &str, first: usize, l
                 let d2 = dataset(rows.iter().map(|&r| x_key[r].clone()).collect(), rows.iter().map(|&r| x_pos[r]).collect(), rows.iter().map(|&r| x_b[r]).collect(), rows.iter().map(|&r| x_v[r]).collect(),
                                  rows.iter().map(|&r| x_maf[r]).collect(), max_or_na(rows.iter().map(|&r| x_an[r])) / 2.0, "quant");
                 let c2 = prepare(&d2, "2");
+                lap(3, &mut t);
                 let mut w = Vec::new();
                 let head = vec![rid[li].clone(), tissue[si].clone(), gene.clone()];
                 let result = (|| -> Result<([f64; 6], [f64; 3], String), String> {
@@ -168,6 +272,7 @@ pub fn run(loci_path: &str, datasets_path: &str, out_path: &str, first: usize, l
                     let mut pairs: Vec<(usize, usize)> = rows.iter().enumerate().filter_map(|(j, &r)| at1.get(format!("{}\r{}", x_key[r], x_pos[r]).as_str()).map(|&i| (i, j))).collect();
                     pairs.sort_by_key(|p| rank[p.0]);
                     let (i1, i2): (Vec<usize>, Vec<usize>) = pairs.into_iter().unzip();
+                    lap(4, &mut t);
                     if o.digest {
                         let by = vec!["snp".to_string(), "position".to_string()];
                         let v = finish(df1, df2, &i1, &i2, &by, p1, p2, o.p12, &mut w)?;
@@ -183,7 +288,7 @@ pub fn run(loci_path: &str, datasets_path: &str, out_path: &str, first: usize, l
                         Ok((s, [p1, p2, p12], "-".to_string()))
                     }
                 })();
-                let _: Option<&Frame> = None;
+                lap(5, &mut t);
                 match result {
                     Err(e) => { let mut f = head; f.extend(["error".to_string(), e.replace('\n', "\\n")]); wr(&mut out, &f)?; }
                     Ok((s, pr, digest)) => {
@@ -203,5 +308,6 @@ pub fn run(loci_path: &str, datasets_path: &str, out_path: &str, first: usize, l
         }
     }
     out.flush().map_err(|e| e.to_string())?;
+    if prof { eprintln!("seconds: read GWAS {:.2}, read QTL {:.2}, GWAS dataset {:.2}, gene datasets {:.2}, join {:.2}, result {:.2}", t[0], t[1], t[2], t[3], t[4], t[5]); }
     Ok((n_loci, n_pairs))
 }

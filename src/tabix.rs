@@ -7,7 +7,6 @@
 //! the .tbi gives the file offset of the first record in each 16 kb window; reading starts there
 //! and stops at the first record past the end. The lines returned are the ones
 //! `tabix file C:start-end` prints (checked against tabix in validation/06_tabix_reader.sh).
-use flate2::{Decompress, FlushDecompress};
 use std::collections::HashMap;
 use std::fs::File;
 use std::io::Read;
@@ -106,64 +105,98 @@ impl Tbi {
         }
         let (mut coff, mut uoff) = (voff >> 16, (voff & 0xffff) as usize);
         let mut line: Vec<u8> = Vec::new();
-        let mut header = [0u8; 18];
-        let mut comp: Vec<u8> = Vec::new();
-        let mut data: Vec<u8> = Vec::with_capacity(65536);
+        // the file is read in pieces of 1 MiB (one request instead of two per block, which matters
+        // on a network file system); `buf` holds the bytes from `buf_at` on
+        const PIECE: usize = 1 << 20;
+        let mut buf: Vec<u8> = Vec::new();
+        let mut buf_at = coff;
+        let mut at_end = false;
+        let mut data: Vec<u8>;
         'blocks: loop {
             // one BGZF block: gzip header with the BC extra field holding the block size
-            match file.read_at(&mut header, coff) {
-                Ok(18) => {}
-                Ok(0) => {
-                    // The end of the file. bgzip closes a file with an empty block; without it the
-                    // table was cut off and the rows of this window may be incomplete.
-                    const EOF_BLOCK: [u8; 28] = [31, 139, 8, 4, 0, 0, 0, 0, 0, 255, 6, 0, 66, 67, 2, 0, 27, 0, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0];
-                    let mut tail = [0u8; 28];
-                    let complete = coff >= 28 && file.read_exact_at(&mut tail, coff - 28).is_ok() && tail == EOF_BLOCK;
-                    if !complete { return Err("the table ends without bgzip's end-of-file block: it is truncated".into()); }
-                    break;
+            let mut have = (buf_at + buf.len() as u64).saturating_sub(coff) as usize;
+            let mut need = 18usize;
+            loop {
+                if have < need && !at_end {
+                    // keep what is left of the buffer from this block on, and read on
+                    let from = (coff - buf_at) as usize;
+                    buf.drain(..from.min(buf.len()));
+                    buf_at = coff;
+                    let old = buf.len();
+                    buf.resize(old + PIECE, 0);
+                    let mut got = 0usize;
+                    while got < PIECE {
+                        match file.read_at(&mut buf[old + got..], buf_at + (old + got) as u64) {
+                            Ok(0) => { at_end = true; break; }
+                            Ok(k) => got += k,
+                            Err(e) => return Err(format!("reading a block: {e}")),
+                        }
+                    }
+                    buf.truncate(old + got);
+                    have = buf.len();
+                    continue;
                 }
-                Ok(_) => return Err("the table ends in the middle of a block: it is truncated".into()),
-                Err(e) => return Err(format!("reading a block: {e}")),
+                if need == 18 && have >= 18 {
+                    let h = &buf[(coff - buf_at) as usize..];
+                    if h[0] != 31 || h[1] != 139 || h[10] != 6 || h[11] != 0 || h[12] != b'B' || h[13] != b'C' {
+                        return Err(if coff == 0 { "the table is not bgzip-compressed (compress it with bgzip, not gzip)".to_string() }
+                                   else { "the index points at something that is not a bgzip block: the .tbi does not belong to this table (index it again with tabix)".to_string() });
+                    }
+                    need = u16::from_le_bytes([h[16], h[17]]) as usize + 1;
+                    if need < 26 { return Err("a compressed block is damaged".into()); }
+                    continue;
+                }
+                break;
             }
-            if header[0] != 31 || header[1] != 139 || header[10] != 6 || header[11] != 0 || header[12] != b'B' || header[13] != b'C' {
-                return Err(if coff == 0 { "the table is not bgzip-compressed (compress it with bgzip, not gzip)".to_string() }
-                           else { "the index points at something that is not a bgzip block: the .tbi does not belong to this table (index it again with tabix)".to_string() });
+            if have == 0 {
+                // The end of the file. bgzip closes a file with an empty block; without it the
+                // table was cut off and the rows of this window may be incomplete.
+                const EOF_BLOCK: [u8; 28] = [31, 139, 8, 4, 0, 0, 0, 0, 0, 255, 6, 0, 66, 67, 2, 0, 27, 0, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+                let mut tail = [0u8; 28];
+                let complete = coff >= 28 && file.read_exact_at(&mut tail, coff - 28).is_ok() && tail == EOF_BLOCK;
+                if !complete { return Err("the table ends without bgzip's end-of-file block: it is truncated".into()); }
+                break;
             }
-            let bsize = u16::from_le_bytes([header[16], header[17]]) as usize + 1;
-            if bsize < 26 { return Err("a compressed block is damaged".into()); }
-            comp.resize(bsize - 18, 0);
-            file.read_exact_at(&mut comp, coff + 18).map_err(|e| if e.kind() == std::io::ErrorKind::UnexpectedEof { "the table ends in the middle of a block: it is truncated".to_string() } else { format!("reading a block: {e}") })?;
-            let isize = u32::from_le_bytes(comp[bsize - 18 - 4..].try_into().unwrap()) as usize;
-            data.clear(); data.resize(isize, 0);
-            if isize > 0 {
-                let mut d = Decompress::new(false);
-                d.decompress(&comp[..bsize - 18 - 8], &mut data, FlushDecompress::Finish).map_err(|e| format!("decompressing a block: {e}"))?;
-                if d.total_out() as usize != isize { return Err("a compressed block is damaged".into()); }
-            }
+            if have < need { return Err("the table ends in the middle of a block: it is truncated".into()); }
+            let bsize = need;
+            let block = &buf[(coff - buf_at) as usize..(coff - buf_at) as usize + bsize];
+            let isize = u32::from_le_bytes(block[bsize - 4..].try_into().unwrap()) as usize;
+            data = if isize > 0 {
+                let opt = zune_inflate::DeflateOptions::default().set_size_hint(isize).set_limit(isize).set_confirm_checksum(false);
+                let d = zune_inflate::DeflateDecoder::new_with_options(&block[18..bsize - 8], opt).decode_deflate().map_err(|e| format!("decompressing a block: {e:?}"))?;
+                if d.len() != isize { return Err("a compressed block is damaged".into()); }
+                d
+            } else { Vec::new() };
             let mut pos = uoff.min(data.len());
             uoff = 0;
             while pos < data.len() {
-                let nl = data[pos..].iter().position(|&c| c == b'\n');
+                let nl = memchr::memchr(b'\n', &data[pos..]);
                 match nl {
                     None => { line.extend_from_slice(&data[pos..]); pos = data.len(); }
                     Some(k) => {
-                        line.extend_from_slice(&data[pos..pos + k]);
+                        // a line that lies within the block is used where it is; only one that began
+                        // in the block before is put together in `line`
+                        let whole: &[u8] = if line.is_empty() { &data[pos..pos + k] } else { line.extend_from_slice(&data[pos..pos + k]); &line };
                         pos += k + 1;
-                        if line.last() == Some(&b'\r') { line.pop(); }
-                        if !line.is_empty() && line[0] != self.meta {
-                            let mut f = line.split(|&c| c == b'\t');
+                        let whole = if whole.last() == Some(&b'\r') { &whole[..whole.len() - 1] } else { whole };
+                        if !whole.is_empty() && whole[0] != self.meta {
                             let (mut c_seq, mut c_beg): (&[u8], &[u8]) = (&[], &[]);
-                            for (i, field) in f.by_ref().enumerate() {
-                                if i == self.col_seq { c_seq = field; }
-                                if i == self.col_beg { c_beg = field; }
-                                if i >= self.col_seq.max(self.col_beg) { break; }
+                            let (mut i, mut from) = (0usize, 0usize);
+                            let last = self.col_seq.max(self.col_beg);
+                            for tab in memchr::memchr_iter(b'\t', whole).chain(std::iter::once(whole.len())) {
+                                if i == self.col_seq { c_seq = &whole[from..tab]; }
+                                if i == self.col_beg { c_beg = &whole[from..tab]; }
+                                if i >= last { break; }
+                                i += 1; from = tab + 1;
                             }
                             // records are sorted, so another chromosome means this one is finished
                             if c_seq != chr.as_bytes() { break 'blocks; }
-                            let p: u64 = std::str::from_utf8(c_beg).ok().and_then(|s| s.parse().ok()).ok_or("a position in the table is not an integer")?;
+                            let mut p = 0u64;
+                            if c_beg.is_empty() || c_beg.len() > 18 { return Err("a position in the table is not an integer".into()); }
+                            for &c in c_beg { if !c.is_ascii_digit() { return Err("a position in the table is not an integer".into()); } p = 10 * p + (c - b'0') as u64; }
                             let p = if self.zero_based { p + 1 } else { p };
                             if p > end { break 'blocks; }
-                            if p >= start { take(&line)?; }
+                            if p >= start { take(whole)?; }
                         }
                         line.clear();
                     }

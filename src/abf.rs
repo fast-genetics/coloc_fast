@@ -229,7 +229,7 @@ fn dbl(f: &Frame, name: &str) -> Vec<f64> { match f.get(name) { Some(Value::Dbl(
 /// `merge(df1, df2)` as coloc.abf calls it: the rows whose names (and positions, when both
 /// tables have them) are in both tables, sorted by that key as R's `order()` sorts text.
 /// Returns the row numbers in the two tables and the key columns.
-fn merge_rows(df1: &Frame, df2: &Frame) -> Result<(Vec<usize>, Vec<usize>, Vec<String>), String> {
+pub fn merge_rows(df1: &Frame, df2: &Frame) -> Result<(Vec<usize>, Vec<usize>, Vec<String>), String> {
     let by: Vec<String> = df1.cols.iter().map(|(n, _)| n.clone()).filter(|n| df2.get(n).is_some()).collect();
     let key = |f: &Frame, other: &Frame| -> Vec<String> {
         let parts: Vec<Vec<String>> = by.iter().map(|n| {
@@ -259,30 +259,68 @@ pub fn coloc_abf(d1: &Dataset, d2: &Dataset, maf: Option<&Value>, p1: f64, p2: f
         if !d1.has("MAF") { d1.set("MAF", m.clone()); }
         if !d2.has("MAF") { d2.set("MAF", m.clone()); }
     }
-    check_dataset(&d1, "1", w)?;
-    check_dataset(&d2, "2", w)?;
-    let df1 = process_dataset(&d1, "df1", w)?;
-    let df2 = process_dataset(&d2, "df2", w)?;
+    let (c1, c2) = (prepare(&d1, "1"), prepare(&d2, "2"));
+    let (df1, df2) = checked_pair(&c1, &c2, w)?;
     let p1 = adjust_prior(p1, df1.nrow(), "1", w);
     let p2 = adjust_prior(p2, df2.nrow(), "2", w);
-    let (i1, i2, by) = merge_rows(&df1, &df2)?;
-    let p12 = adjust_prior(p12, i1.len(), "12", w);
-    if i1.is_empty() { return Err("dataset1 and dataset2 should contain the same snps in the same order, or should contain snp names through which the common snps can be identified".into()); }
+    let (i1, i2, by) = merge_rows(df1, df2)?;
+    finish(df1, df2, &i1, &i2, &by, p1, p2, p12, w)
+}
+
+/// One dataset after `check_dataset` and `process.dataset`, with what each of them said. A
+/// dataset that is paired with many others (a GWAS locus with every gene) is prepared once.
+pub struct Prepared {
+    pub warn_check: Vec<String>,
+    pub err_check: Option<String>,
+    pub warn_process: Vec<String>,
+    pub df: Result<Frame, String>,
+}
+/// `check_dataset(d, k)` and, if it passes, `process.dataset(d, "df<k>")`.
+pub fn prepare(d: &Dataset, k: &str) -> Prepared {
+    let (mut wc, mut wp) = (Vec::new(), Vec::new());
+    match check_dataset(d, k, &mut wc) {
+        Err(e) => Prepared { warn_check: wc, err_check: Some(e), warn_process: wp, df: Err(String::new()) },
+        Ok(()) => { let df = process_dataset(d, &format!("df{k}"), &mut wp); Prepared { warn_check: wc, err_check: None, warn_process: wp, df } }
+    }
+}
+/// The warnings and the first error of the two datasets in the order coloc.abf meets them:
+/// both checks, then both tables of Bayes factors.
+pub fn checked_pair<'a>(c1: &'a Prepared, c2: &'a Prepared, w: &mut Vec<String>) -> Result<(&'a Frame, &'a Frame), String> {
+    w.extend(c1.warn_check.iter().cloned());
+    if let Some(e) = &c1.err_check { return Err(e.clone()); }
+    w.extend(c2.warn_check.iter().cloned());
+    if let Some(e) = &c2.err_check { return Err(e.clone()); }
+    w.extend(c1.warn_process.iter().cloned());
+    let df1 = c1.df.as_ref().map_err(|e| e.clone())?;
+    w.extend(c2.warn_process.iter().cloned());
+    let df2 = c2.df.as_ref().map_err(|e| e.clone())?;
+    Ok((df1, df2))
+}
+/// The summary of coloc.abf from the two columns of log Bayes factors of the joined rows:
+/// (the number of rows, the five posterior probabilities, the adjusted p12).
+pub fn summary_of(l1: &[f64], l2: &[f64], p1: f64, p2: f64, p12: f64, w: &mut Vec<String>) -> Result<([f64; 6], f64), String> {
+    let p12 = adjust_prior(p12, l1.len(), "12", w);
+    if l1.is_empty() { return Err("dataset1 and dataset2 should contain the same snps in the same order, or should contain snp names through which the common snps can be identified".into()); }
+    let pp = combine_abf(l1, l2, p1, p2, p12);
+    Ok(([l1.len() as f64, pp[0], pp[1], pp[2], pp[3], pp[4]], p12))
+}
+/// The rest of coloc.abf once the rows of the two tables that are joined are known (`i1`, `i2`,
+/// in the order of the result) with the key columns `by`; `p1` and `p2` are already adjusted.
+#[allow(clippy::too_many_arguments)]
+pub fn finish(df1: &Frame, df2: &Frame, i1: &[usize], i2: &[usize], by: &[String], p1: f64, p2: f64, p12: f64, w: &mut Vec<String>) -> Result<Value, String> {
+    let l1: Vec<f64> = { let l = dbl(df1, "lABF.df1"); i1.iter().map(|&i| l[i]).collect() };
+    let l2: Vec<f64> = { let l = dbl(df2, "lABF.df2"); i2.iter().map(|&i| l[i]).collect() };
+    let (summary, p12) = summary_of(&l1, &l2, p1, p2, p12, w)?;
     let mut merged = Frame::new();
-    for n in &by { merged.push(n.clone(), take(df1.get(n).unwrap(), &i1)); }
-    for (n, v) in &df1.cols { if !by.contains(n) { merged.push(n.clone(), take(v, &i1)); } }
-    for (n, v) in &df2.cols { if !by.contains(n) { merged.push(n.clone(), take(v, &i2)); } }
-    let (l1, l2) = (dbl(&merged, "lABF.df1"), dbl(&merged, "lABF.df2"));
+    for n in by { merged.push(n.clone(), take(df1.get(n).unwrap(), i1)); }
+    for (n, v) in &df1.cols { if !by.contains(n) { merged.push(n.clone(), take(v, i1)); } }
+    for (n, v) in &df2.cols { if !by.contains(n) { merged.push(n.clone(), take(v, i2)); } }
     let lsum: Vec<f64> = l1.iter().zip(&l2).map(|(a, b)| a + b).collect();
     let denom = logsum(&lsum);
     let pp4: Vec<f64> = lsum.iter().map(|&l| (l - denom).glibc_exp()).collect();
-    let pp = combine_abf(&l1, &l2, p1, p2, p12);
-    let n = merged.nrow();
     merged.push("internal.sum.lABF", Value::dbl(lsum));
     merged.push("SNP.PP.H4", Value::dbl(pp4));
-    let mut summary = vec![n as f64];
-    summary.extend(pp);
-    Ok(Value::List(vec![("summary".into(), Value::dbl(summary)), ("results".into(), Value::Frame(merged)), ("priors".into(), Value::dbl(vec![p1, p2, p12]))]))
+    Ok(Value::List(vec![("summary".into(), Value::dbl(summary.to_vec())), ("results".into(), Value::Frame(merged)), ("priors".into(), Value::dbl(vec![p1, p2, p12]))]))
 }
 
 /// `finemap.abf(dataset, p1)`: the posterior probability of each variant, and of none, for one trait.

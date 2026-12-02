@@ -30,6 +30,7 @@ for (i in first:last) { L <- loci[i]
   if (is.null(heads[[L$sumstats]])) heads[[L$sumstats]] <- header_of(L$sumstats)
   t0 <- proc.time()
   g <- tab(L$sumstats, L$chr, L$start, L$end, heads[[L$sumstats]])
+  if (!nrow(g)) next                                    # no GWAS statistics in the window
   g <- g[!is.na(beta) & !is.na(standard_error) & standard_error > 0 & !is.na(effect_allele_frequency) & effect_allele_frequency > 0 & effect_allele_frequency < 1]
   cc <- "cases" %in% names(g)
   k1 <- paste(g$chromosome, g$base_pair_location, g$other_allele, g$effect_allele, sep = ":")
@@ -39,6 +40,7 @@ for (i in first:last) { L <- loci[i]
     if (is.null(heads[[sets$path[s]]])) heads[[sets$path[s]]] <- header_of(sets$path[s])
     t0 <- proc.time()
     e <- tab(sets$path[s], L$chr, L$start, L$end, heads[[sets$path[s]]])
+    if (!nrow(e)) next                                  # no gene has statistics in the window
     e <- e[!is.na(beta) & !is.na(se) & se > 0 & !is.na(maf) & maf > 0 & maf < 1]
     e[, key := paste(chromosome, position, ref, alt, sep = ":")]
     keys <- unique(e$key)

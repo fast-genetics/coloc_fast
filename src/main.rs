@@ -1,0 +1,37 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Part of coloc_fast (https://github.com/fast-genetics/coloc_fast). See LICENSE and THIRD_PARTY.md.
+use coloc_fast::batch;
+
+const HELP: &str = "coloc_fast: colocalisation of two traits from summary statistics, the numbers of the R package coloc 5.2.3
+
+  coloc_fast batch --loci LOCI.tsv --datasets DATASETS.tsv --out OUT.tsv [options]
+      every GWAS locus of LOCI.tsv (region_id chr start end sumstats) against every gene of every
+      QTL dataset of DATASETS.tsv (tissue path) that has statistics in the locus; coloc.abf per pair
+      --exact            the result of the R pipeline, bit for bit (numbers read as fread reads them)
+      --digest           also the MD5 of everything coloc.abf returns, per pair
+      --first N --last M only these loci of the list (1-based)
+      --min-common N     pairs with fewer common variants are left out (default 50)
+      --p1 X --p2 X --p12 X   the priors (defaults 1e-4, 1e-4, 1e-5)
+  coloc_fast version
+";
+
+fn main() {
+    let a: Vec<String> = std::env::args().skip(1).collect();
+    let get = |n: &str| a.iter().position(|x| x == n).and_then(|i| a.get(i + 1)).cloned();
+    let flag = |n: &str| a.iter().any(|x| x == n);
+    let num = |n: &str, d: f64| get(n).map(|v| v.parse::<f64>().unwrap_or_else(|_| { eprintln!("coloc_fast: {n}: '{v}' is not a number"); std::process::exit(2) })).unwrap_or(d);
+    match a.first().map(|s| s.as_str()) {
+        Some("version") | Some("--version") => println!("coloc_fast {}", env!("CARGO_PKG_VERSION")),
+        Some("batch") => {
+            let need = |n: &str| get(n).unwrap_or_else(|| { eprintln!("coloc_fast batch: {n} is required\n\n{HELP}"); std::process::exit(2) });
+            let o = batch::Options { digest: flag("--digest"), min_common: num("--min-common", 50.0) as usize, fread: flag("--exact"), p1: num("--p1", 1e-4), p2: num("--p2", 1e-4), p12: num("--p12", 1e-5) };
+            let first = num("--first", 1.0) as usize;
+            let last = get("--last").map(|v| v.parse::<usize>().unwrap_or(usize::MAX));
+            match batch::run(&need("--loci"), &need("--datasets"), &need("--out"), first, last, &o) {
+                Ok((loci, pairs)) => eprintln!("coloc_fast: {pairs} pairs of {loci} loci"),
+                Err(e) => { eprintln!("coloc_fast batch: {e}"); std::process::exit(2) }
+            }
+        }
+        _ => { print!("{HELP}"); if a.is_empty() || a[0] == "--help" || a[0] == "-h" || a[0] == "help" { } else { std::process::exit(2) } }
+    }
+}

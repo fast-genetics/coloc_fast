@@ -25,6 +25,7 @@ fn bf(case: &Case, file: &str, first: bool) -> Bf {
     let n = if first { 1 } else { t.nrow() };
     Bf { names: t.names.clone(), rows: (0..n).map(|i| t.cols.iter().map(|c| fast_base::table::parse_f64(&c[i]).unwrap()).collect()).collect() }
 }
+fn o_get<'a>(o: &'a [(String, Value)], n: &str) -> &'a Value { &o.iter().find(|(k, _)| k == n).unwrap().1 }
 fn outcome(warnings: Vec<String>, value: Result<Value, String>) -> Outcome { Outcome { warnings, value } }
 
 fn port(case: &Case, call: &Call) -> Option<Outcome> {
@@ -39,6 +40,12 @@ fn port(case: &Case, call: &Call) -> Option<Outcome> {
         }
         "finemap.abf" => { let v = finemap_abf(&dataset(case, call, 1), p("p1", 1e-4), &mut w); Some(outcome(w, v)) }
         "check_dataset" => { let v = check_dataset(&dataset(case, call, 1), "1", &mut w).map(|_| Value::Null); Some(outcome(w, v)) }
+        "sensitivity" => {
+            let (d1, d2) = (dataset(case, call, 1), dataset(case, call, 2));
+            let obj = match coloc_abf(&d1, &d2, None, p("p1", 1e-4), p("p2", 1e-4), p("p12", 1e-5), &mut Vec::new()) { Ok(Value::List(o)) => o, _ => return None };
+            let get = |n: &str| match o_get(&obj, n) { Value::Dbl(v, _) => v.clone(), _ => Vec::new() };
+            Some(outcome(w, coloc_fast::sens::sensitivity(&get("summary"), &get("priors"), call.arg("rule").unwrap_or(""), 100)))
+        }
         "coloc.bf_bf" | "finemap.bf" => {
             // a prior per variant is not ported
             if ["p1", "p2", "p12"].iter().any(|n| call.arg(n).map(|v| v.starts_with('v')).unwrap_or(false)) { return None; }
@@ -62,3 +69,4 @@ fn report(prefix: &str) {
 #[test] fn errors() { report("err_"); }
 #[test] fn finemap() { report("finemap_"); }
 #[test] fn bayes_factors() { report("bf_"); }
+#[test] fn sensitivity() { report("sens_"); }

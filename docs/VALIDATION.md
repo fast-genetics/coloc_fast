@@ -72,6 +72,10 @@ is fast_core's table. The binaries for Linux arm64, macOS arm64 and Windows x86-
 and tested natively for every release (`release.yml`): the whole bundled key and `selftest`
 must give the reference's bits there too, with no tolerance. Rules per column are therefore
 not needed: every reported number is identical on all four platforms.
+One exception to "tested everywhere": the `susie_*` cases and the public `coloc.susie`
+pairs were run on Linux x86-64 only, because the workflows cannot fetch susie_fast while its
+repository is private. What `susie` adds on top of susie_fast (itself tested on the four
+platforms) is `coloc.bf_bf`, which is tested on all of them.
 
 ## The bundled answer key
 

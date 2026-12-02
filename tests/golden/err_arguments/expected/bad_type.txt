@@ -1,0 +1,1 @@
+bad_type ERROR dataset 2: type must be quant or cc

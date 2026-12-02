@@ -1,0 +1,2 @@
+fm WARNING NaNs produced
+fm ERROR missing value where TRUE/FALSE needed

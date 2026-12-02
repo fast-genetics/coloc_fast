@@ -1,0 +1,12 @@
+call	fn	seed	args
+default	coloc.bf_bf		=
+priors	coloc.bf_bf		p1=0.001;p2=1.0000000000000001e-05;p12=9.9999999999999995e-07
+overlap	coloc.bf_bf		overlap.min=0.90000000000000002
+overlap0	coloc.bf_bf		overlap.min=0
+notrim	coloc.bf_bf		trim_by_posterior=0
+vec1	coloc.bf_bf		vector1=1
+vec12	coloc.bf_bf		vector1=1;vector2=1
+pvec	coloc.bf_bf		p1=v1;p2=v22
+fm	finemap.bf		=
+fm_prior	finemap.bf		p1=0.001
+fm_vec	finemap.bf		vector1=1

@@ -1,0 +1,18 @@
+est WARNING minimum p value is: 0.41545\nIf this is what you expected, this is not a problem.\nIf this is not as small as you expected, please check you supplied var(beta) and not sd(beta) for the varbeta argument. If that's not the explanation, please check the 02_data vignette.
+est WARNING minimum p value is: 0.13475\nIf this is what you expected, this is not a problem.\nIf this is not as small as you expected, please check you supplied var(beta) and not sd(beta) for the varbeta argument. If that's not the explanation, please check the 02_data vignette.
+est WARNING estimating sdY from maf and varbeta, please directly supply sdY if known
+est WARNING estimating sdY from maf and varbeta, please directly supply sdY if known
+est$summary 0x1p+1 0x1.fff74ca8cb47ap-1 0x1.34b1d2f738e46p-15 0x1.e780951c341a6p-16 0x1.2c865c234628ep-31 0x1.18a0c89b2159ap-21
+est$results$snp rs3181591 rs694293
+est$results$position 0x1.06d45p+20 0x1.0c4d6p+20
+est$results$V.df1 0x1.b5ad7f074fb32p-12 0x1.d76e6efc14c19p-12
+est$results$z.df1 -0x1.718b6ea745d1ap-1 -0x1.a0f23dca5ad26p-1
+est$results$r.df1 0x1.f6acbe5c12417p-1 0x1.f5f83ecccac83p-1
+est$results$lABF.df1 -0x1.bf4011c60e466p+0 -0x1.a42a63f54188ep+0
+est$results$V.df2 0x1.b5ae0877aef46p-14 0x1.d76e6efc14c19p-14
+est$results$z.df2 0x1.7ee18b1f6688bp+0 -0x1.2d2d91266c45dp-1
+est$results$r.df2 0x1.fda2eb4f8398cp-1 0x1.fd747d8f2d128p-1
+est$results$lABF.df2 -0x1.93665429fd9cbp+0 -0x1.3d6f1870273d2p+1
+est$results$internal.sum.lABF -0x1.a95332f805f18p+1 -0x1.07c225356400cp+2
+est$results$SNP.PP.H4 0x1.6116b55713f44p-1 0x1.3dd29551d8177p-2
+est$priors 0x1.a36e2eb1c432dp-14 0x1.a36e2eb1c432dp-14 0x1.4f8b588e368f1p-17

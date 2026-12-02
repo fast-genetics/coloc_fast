@@ -1,0 +1,1 @@
+beta_only ERROR dataset 1: require p values and MAF if beta, varbeta are unavailable

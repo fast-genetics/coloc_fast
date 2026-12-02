@@ -1,0 +1,18 @@
+notrim$summary$nsnps 6 6 6 6 6 6
+notrim$summary$hit1 rs3890254 rs2294561 rs7460391 rs3890254 rs2294561 rs7460391
+notrim$summary$hit2 rs1392452 rs1392452 rs1392452 rs8567191 rs8567191 rs8567191
+notrim$summary$PP.H0.abf 0x1.fea8c5c42d0f5p-1 0x1.fe69e73471a9fp-1 0x1.fec5be3efe08ap-1 0x1.fe8fe4c83eec9p-1 0x1.fe5c8c915d4abp-1 0x1.fea53e0444d83p-1
+notrim$summary$PP.H1.abf 0x1.a820049bb928p-11 0x1.414595f97eb54p-10 0x1.48a145e9b7b16p-11 0x1.a80b5ae2c1d3bp-11 0x1.413d2e2ae70b8p-10 0x1.488c5cb19f94cp-11
+notrim$summary$PP.H2.abf 0x1.bdc88e1d79227p-10 0x1.bd91ac429d27ap-10 0x1.bde1d861733a2p-10 0x1.f284615962a2fp-10 0x1.f2523f3a4f41p-10 0x1.f29939a66809bp-10
+notrim$summary$PP.H3.abf 0x1.3846b1111c6a3p-20 0x1.d4f7d1d18d53dp-20 0x1.f3bc08f2734a3p-21 0x1.6a2f92051c3c8p-20 0x1.26718ec2009ep-19 0x1.028ed56444817p-20
+notrim$summary$PP.H4.abf 0x1.c4dd58e475a14p-14 0x1.6728b760def29p-13 0x1.2128f2c8169a6p-14 0x1.951d4d2e21a73p-14 0x1.2c43718d34698p-14 0x1.e63ebc1be9d2fp-14
+notrim$summary$idx1 1 2 3 1 2 3
+notrim$summary$idx2 1 1 1 2 2 2
+notrim$results$snp rs6550788 rs8567191 rs3890254 rs7460391 rs2294561 rs1392452
+notrim$results$SNP.PP.H4.row1 0x1.6d299b626c026p-6 0x1.12fee102672e4p-4 0x1.110b6199844b1p-1 0x1.590faf5503bddp-3 0x1.70499c3f8d441p-3 0x1.daa450bee5d6bp-6
+notrim$results$SNP.PP.H4.row2 0x1.896b5f20a0a94p-6 0x1.32572f779c0dfp-7 0x1.c5b38423ebd33p-4 0x1.582b7af04f00bp-6 0x1.0fc5f8d88b6dcp-1 0x1.375b06292254bp-2
+notrim$results$SNP.PP.H4.row3 0x1.e1765be9b2c2dp-4 0x1.3f7aa5cf443b2p-3 0x1.279497ac87f3fp-4 0x1.15ea43a935649p-2 0x1.2e261895d538p-2 0x1.67be4fcf125f9p-4
+notrim$results$SNP.PP.H4.row4 0x1.84af66801e12bp-5 0x1.feaf24448a58ap-3 0x1.dfaa14ddd68a3p-5 0x1.16a936399fea3p-1 0x1.986a344949db7p-4 0x1.6089d8d3e9fe1p-11
+notrim$results$SNP.PP.H4.row5 0x1.c020158b5d80ep-4 0x1.306452248de58p-4 0x1.aa752f46ced46p-6 0x1.296e11c648ed6p-3 0x1.42847afbfee06p-1 0x1.eef2888ec037ap-7
+notrim$results$SNP.PP.H4.row6 0x1.109c0afc571fcp-3 0x1.3b996b2b132b8p-2 0x1.1436f5f4af7b3p-8 0x1.dd8cdbbf2d8ccp-2 0x1.647a4b02fbb9ep-4 0x1.1c44ff020bc84p-10
+notrim$priors 0x1.a36e2eb1c432dp-14 0x1.a36e2eb1c432dp-14 0x1.4f8b588e368f1p-18

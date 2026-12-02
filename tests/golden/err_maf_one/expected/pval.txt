@@ -1,0 +1,1 @@
+pval ERROR dataset 2: MAF should be a numeric, strictly >0 & <1

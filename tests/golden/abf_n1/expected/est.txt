@@ -1,0 +1,18 @@
+est WARNING minimum p value is: 0.29098\nIf this is what you expected, this is not a problem.\nIf this is not as small as you expected, please check you supplied var(beta) and not sd(beta) for the varbeta argument. If that's not the explanation, please check the 02_data vignette.
+est WARNING minimum p value is: 0.91861\nIf this is what you expected, this is not a problem.\nIf this is not as small as you expected, please check you supplied var(beta) and not sd(beta) for the varbeta argument. If that's not the explanation, please check the 02_data vignette.
+est WARNING estimating sdY from maf and varbeta, please directly supply sdY if known
+est WARNING estimating sdY from maf and varbeta, please directly supply sdY if known
+est$summary 0x1p+0 0x1.fffc02aaafd9bp-1 0x1.88ee0420e45f7p-16 0x1.cc2b780473f7ep-18 0x0p+0 0x1.58e2f8915981cp-23
+est$results$snp rs3203819
+est$results$position 0x1.40099p+20
+est$results$V.df1 0x1.b939139453d6ep-12
+est$results$z.df1 -0x1.0e54a999a5dc6p+0
+est$results$r.df1 0x1.f699c35c832d8p-1
+est$results$lABF.df1 -0x1.739783bb1f182p+0
+est$results$V.df2 0x1.b939584c83778p-14
+est$results$z.df2 0x1.a28779885ec64p-4
+est$results$r.df2 0x1.fd9e0ae2d090cp-1
+est$results$lABF.df2 -0x1.5705a9d204a06p+1
+est$results$internal.sum.lABF -0x1.0868b5d7ca164p+2
+est$results$SNP.PP.H4 0x1p+0
+est$priors 0x1.a36e2eb1c432dp-14 0x1.a36e2eb1c432dp-14 0x1.4f8b588e368f1p-17

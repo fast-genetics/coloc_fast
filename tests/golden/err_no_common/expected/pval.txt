@@ -1,0 +1,1 @@
+pval ERROR dataset1 and dataset2 should contain the same snps in the same order, or should contain snp names through which the common snps can be identified

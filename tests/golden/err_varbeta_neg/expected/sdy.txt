@@ -1,0 +1,2 @@
+sdy WARNING NaNs produced
+sdy ERROR missing value where TRUE/FALSE needed

@@ -1,0 +1,1 @@
+p_cc_no_s ERROR dataset 1: require, s, proportion of samples who are cases, if beta, varbeta are unavailable

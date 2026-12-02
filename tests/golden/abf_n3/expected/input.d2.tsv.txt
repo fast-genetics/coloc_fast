@@ -1,0 +1,5 @@
+input$position 0x1.2502ep+20 0x1.24bb4p+20 0x1.fc95p+19
+input$beta -0x1.d0cce19a8f37fp-8 -0x1.c2ae65d978accp-7 -0x1.fec745cf421dp-8
+input$varbeta 0x1.bc03621b6445bp-14 0x1.c2535d5b610afp-12 0x1.1452a5f2cbed8p-13
+input$MAF 0x1.878705425f202p-2 0x1.fc6da4484944fp-5 0x1.049f94855da27p-2
+input$pvalues 0x1.f666234a87e39p-2 0x1.03882278d0cc3p-1 0x1.fd14a0a0f4d7bp-2

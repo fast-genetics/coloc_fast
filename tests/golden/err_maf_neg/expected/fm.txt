@@ -1,0 +1,1 @@
+fm ERROR dataset : MAF should be a numeric, strictly >0 & <1

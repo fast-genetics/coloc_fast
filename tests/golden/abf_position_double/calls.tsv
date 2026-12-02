@@ -1,0 +1,2 @@
+call	fn	seed	args
+sdy	coloc.abf		cols1=snp,position,beta,varbeta;type1=quant;sdY1=1;cols2=snp,position,beta,varbeta;type2=quant;sdY2=1

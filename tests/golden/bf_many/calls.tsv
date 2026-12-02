@@ -1,0 +1,5 @@
+call	fn	seed	args
+default	coloc.bf_bf		=
+overlap	coloc.bf_bf		overlap.min=0.90000000000000002
+notrim	coloc.bf_bf		trim_by_posterior=0
+fm	finemap.bf		=

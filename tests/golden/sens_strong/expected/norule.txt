@@ -1,0 +1,1 @@
+norule ERROR please supply a rule to define colocalisation, eg 'H4 > thr' where thr is some probability of H4 that you accept as colocalisation

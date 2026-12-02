@@ -1,0 +1,24 @@
+call	fn	seed	args
+no_type	coloc.abf		cols1=snp,position,beta,varbeta;sdY1=1;cols2=snp,position,beta,varbeta;type2=quant;sdY2=1
+bad_type	coloc.abf		cols1=snp,position,beta,varbeta;type1=quant;sdY1=1;cols2=snp,position,beta,varbeta;type2=binary;sdY2=1
+no_sdy	coloc.abf		cols1=snp,position,beta,varbeta;type1=quant;cols2=snp,position,beta,varbeta;type2=quant;sdY2=1
+no_sdy_maf_only	coloc.abf		cols1=snp,position,beta,varbeta,MAF;type1=quant;cols2=snp,position,beta,varbeta;type2=quant;sdY2=1
+no_snp	coloc.abf		cols1=beta,varbeta;type1=quant;sdY1=1;cols2=snp,position,beta,varbeta;type2=quant;sdY2=1
+no_snp_both	coloc.abf		cols1=beta,varbeta;type1=quant;sdY1=1;cols2=beta,varbeta;type2=quant;sdY2=1
+p_no_maf	coloc.abf		cols1=snp,pvalues;type1=quant;cols2=snp,position,beta,varbeta;type2=quant;sdY2=1;N1=5000
+p_no_n	coloc.abf		cols1=snp,position,pvalues,MAF;type1=quant;cols2=snp,position,beta,varbeta;type2=quant;sdY2=1
+p_n_zero	coloc.abf		cols1=snp,position,pvalues,MAF;type1=quant;cols2=snp,position,beta,varbeta;type2=quant;sdY2=1;N1=0
+p_cc_no_s	coloc.abf		cols1=snp,position,pvalues,MAF;type1=cc;cols2=snp,position,beta,varbeta;type2=quant;sdY2=1;N1=5000
+s_zero	coloc.abf		cols1=snp,position,beta,varbeta;type1=cc;cols2=snp,position,beta,varbeta;type2=quant;sdY2=1;s1=0
+s_one	coloc.abf		cols1=snp,position,beta,varbeta;type1=cc;cols2=snp,position,beta,varbeta;type2=quant;sdY2=1;s1=1
+s_given_quant	coloc.abf		cols1=snp,position,beta,varbeta;type1=quant;sdY1=1;cols2=snp,position,beta,varbeta;type2=quant;sdY2=1;s1=0.40000000000000002
+n_negative_est	coloc.abf		cols1=snp,position,beta,varbeta,MAF;type1=quant;cols2=snp,position,beta,varbeta;type2=quant;sdY2=1;N1=-5
+p1_zero	coloc.abf		cols1=snp,position,beta,varbeta;type1=quant;sdY1=1;cols2=snp,position,beta,varbeta;type2=quant;sdY2=1;p1=0
+p12_above	coloc.abf		cols1=snp,position,beta,varbeta;type1=quant;sdY1=1;cols2=snp,position,beta,varbeta;type2=quant;sdY2=1;p12=0.001
+p_one	coloc.abf		cols1=snp,position,beta,varbeta;type1=quant;sdY1=1;cols2=snp,position,beta,varbeta;type2=quant;sdY2=1;p1=1;p2=1;p12=1
+sdy_zero	coloc.abf		cols1=snp,position,beta,varbeta;type1=quant;sdY1=0;cols2=snp,position,beta,varbeta;type2=quant;sdY2=1
+sdy_negative	coloc.abf		cols1=snp,position,beta,varbeta;type1=quant;sdY1=-1;cols2=snp,position,beta,varbeta;type2=quant;sdY2=1
+beta_only	coloc.abf		cols1=snp,beta;type1=quant;cols2=snp,position,beta,varbeta;type2=quant;sdY2=1;N1=5000
+lengths	coloc.abf		cols1=snp,beta,varbeta;type1=quant;sdY1=1;cols2=snp,beta,varbeta,MAF;type2=quant;sdY2=1
+check_ok	check_dataset		cols1=snp,position,beta,varbeta,MAF;type1=quant;N1=5000
+check_p	check_dataset		cols1=snp,position,pvalues,MAF;type1=cc;N1=5000;s1=0.20000000000000001

@@ -68,6 +68,25 @@ Every number here was measured on public data and can be repeated with the scrip
 
 The campaign on four threads: coloc_fast `--exact` 100 CPU s in 30.1 s of wall time, peak 0.21 GB; default mode 96.6 CPU s in 29.7 s. The output is the same file as on one thread.
 
+## `coloc.susie`
+
+182 pairs of a GWAS locus and a gene from public data, each with its LD matrix as a text
+table (266 to 975 variants; [VALIDATION.md](VALIDATION.md) says how they were chosen). R: one
+session reads the three files of each pair with `fread` and calls `coloc.susie`; the 182
+pairs were split over three sessions running side by side. coloc_fast: one start of
+`coloc_fast susie` per pair, which starts susie_fast for each fit, one pair at a time, nothing
+else running. Same machine and storage as above; CPU time is user plus system time of
+everything started, sampled over the run ([`susie_usage.tsv.gz`](results/bench/susie_usage.tsv.gz)).
+
+| Run | Pairs | R, CPU s | `coloc_fast susie --exact`, CPU s | ratio | default, CPU s | R wall s (three sessions) | coloc_fast wall s | R peak GB | coloc_fast peak GB |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| `coloc.susie`, public pairs | 182 | 357 | 41.2 | 8.7 | 42.3 | 271 | 111 | 0.45 | 0.07 |
+
+The results are identical in all 182 pairs. The wall time of coloc_fast is well above its
+CPU time because the inputs are 182 text tables of up to a million numbers on a network
+share. Pairs in which a SuSiE fit does not converge within 10,000 iterations are not in
+this table: the original does not finish them in reasonable time (see VALIDATION.md).
+
 ## One call, by number of variants
 
 | Variants | `coloc.abf()` in R, CPU s | `coloc_fast abf` (two files), CPU s | coloc_fast from R, CPU s | same five numbers |

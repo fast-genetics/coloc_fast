@@ -126,7 +126,7 @@ coloc itself; it exists so that a result can be checked from R.
 
 ```bash
 ./build.sh                      # cargo build --release, then selftest
-cargo test --release            # the bundled answer key (tests/golden): 522 calls, every bit
+cargo test --release            # the bundled answer key (tests/golden): 525 calls, every bit
 ```
 
 No R is needed for the tests. The key is rebuilt, inside the container of the original

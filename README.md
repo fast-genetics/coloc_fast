@@ -52,6 +52,11 @@ a browser first needs `xattr -d com.apple.quarantine coloc_fast-arm64-macos`. Co
 `docker run ghcr.io/fast-genetics/coloc_fast:latest`), or the `.sif` file of the release.
 From source: `./build.sh` (needs a Rust toolchain).
 
+The `susie` command (`coloc.susie()`) also needs the
+[susie_fast](https://github.com/fast-genetics/susie_fast) program, 2.2.0 or newer, which makes
+the SuSiE fits: put it on the PATH or name it with `--susie-fast`. The containers do not
+include it yet.
+
 ## Quick start
 
 ```bash
@@ -75,7 +80,8 @@ results exactly, errors included, for reproducing an existing analysis.
 | What was compared with coloc 5.2.3 in R 4.3.3 | How much | Different |
 |---|---:|---:|
 | Everything `coloc.abf`, `finemap.abf`, `coloc.bf_bf`, `finemap.bf`, `check_dataset` and `sensitivity` return, warnings and errors included, on synthetic data | 484 calls | **0** |
-| `coloc.susie`, with the two SuSiE fits made by susie_fast | 38 calls | **0** |
+| `coloc.susie`, with the two SuSiE fits made by susie_fast | 41 calls | **0** |
+| `coloc.susie` on public data with LD from 1000 Genomes | 182 pairs | **0** |
 | 800 GWAS loci of four studies against every gene of three GTEx tissues: the summary of `coloc.abf` | 72,825 pairs | **0** |
 | The same pairs: the whole per-variant table (by its MD5) and every warning | 72,825 pairs | **0** |
 | The MHC in 24 windows | 5,570 pairs | **0** |
@@ -137,7 +143,7 @@ plots, a prior per variant, other column names in `batch`. From R:
 <summary><b>How it was validated</b></summary>
 
 The original is coloc 5.2.3 in R 4.3.3 with the reference BLAS, pinned in a container
-([`container/original/`](container/original)). Its output on 522 calls with synthetic data
+([`container/original/`](container/original)). Its output on 525 calls with synthetic data
 is stored in the repository with every bit of every number (`tests/golden`), 60 of them calls
 that stop with an error; `cargo test` compares all of it without R. On public data, a
 pipeline in R ran `coloc.abf` for 72,825 pairs of a GWAS locus and a gene (four GWAS, three
@@ -219,6 +225,11 @@ time around the calls: reading, subsetting and joining tables, and building data
   the format of the eQTL Catalogue, both bgzip-compressed and tabix-indexed, and matches
   variants by position and the two alleles.
 * In exact mode variant names must be ASCII (R's order of other names is not ported).
+* `susie` takes one pair per call and its LD matrix as a text table; `back_calculate_lbf` and
+  `coloc.susie_bf` are not ported. As in coloc, a SuSiE fit that has not converged is run
+  again with 100 times the iterations, without an end: with a very large GWAS and LD from a
+  reference panel that happened in 58 of 240 public pairs. `--max-iter N --no-repeat` stops
+  with an error instead. Of susieR's warnings only the one about convergence is passed on.
 * Memory: the rows of one window of each table; 0.13 GB on the campaign with one thread, 0.21 GB with four.
 
 </details>

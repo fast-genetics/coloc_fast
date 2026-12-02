@@ -14,6 +14,8 @@ on this repository.
 * **One pair, or a few hundred, already in an R session:** use coloc. A single call of
   `coloc.abf()` takes milliseconds; coloc_fast is not faster there, because starting a
   program and passing two tables costs as much.
+* `coloc.susie()` is `coloc_fast susie`; it needs the susie_fast program beside it for the
+  two SuSiE fits.
 * Do not use it for `coloc.signals()` (conditioning and masking) or for plots: not ported.
 
 ## Get it
@@ -67,6 +69,7 @@ coloc_fast batch --loci loci.tsv --datasets datasets.tsv --out pairs.tsv --threa
 coloc_fast abf --d1 gwas.tsv --d2 eqtl.tsv --type1 cc --type2 quant --n2 600 --out pair
 coloc_fast finemap --d gwas.tsv --type quant --n 20000 --out fm
 coloc_fast bf --bf1 lbf1.tsv --bf2 lbf2.tsv --out sets
+coloc_fast susie --d1 gwas.tsv --d2 eqtl.tsv --ld ld.tsv --type1 quant --type2 quant --n1 20000 --n2 600 --out susie
 coloc_fast finemap-bf --bf lbf1.tsv --out fm_sets
 coloc_fast sensitivity --summary pair.summary.tsv --rule 'H4 > 0.5' --out sens
 ```
@@ -80,8 +83,15 @@ coloc_fast sensitivity --summary pair.summary.tsv --rule 'H4 > 0.5' --out sens
   goes to standard output.
 * `bf` takes two matrices of log Bayes factors, one row per credible set and one column per
   variant (the header names them; a column `null` is allowed), as `coloc.bf_bf()` does.
-  This is the step of `coloc.susie()` after the two SuSiE fits; run the fits with susie_fast
-  or susieR and pass `lbf_variable` of the credible sets.
+  This is the step of `coloc.susie()` after the two SuSiE fits, for fits that exist already
+  (`lbf_variable` of the credible sets, from susie_fast or susieR).
+* `susie` is `coloc.susie()` whole: it fits each trait (`susie_rss` with z from `beta` and
+  `varbeta`, the LD matrix and N, 100 iterations and more if it has not converged) and
+  colocalises every pair of credible sets. `--ld` is the LD matrix as a table whose header
+  names the variants (`--ld2` if the second trait has another). The fits are made by the
+  susie_fast program (2.2.0 or newer): on the PATH, or `--susie-fast PATH`. `--seed` is
+  `set.seed()` before the call (it matters only for credible sets of more than 100
+  variants); `--susie-args '--L 5'` passes options to the fits.
 * `sensitivity` gives the posteriors over a grid of `p12` and whether each passes the rule.
   A rule may hold `H0` to `H4`, numbers, `+ - * /`, comparisons, `&` and `|`.
 * Numbers are written so that reading them gives the same double.
@@ -113,7 +123,7 @@ coloc itself; it exists so that a result can be checked from R.
 
 ```bash
 ./build.sh                      # cargo build --release, then selftest
-cargo test --release            # the bundled answer key (tests/golden): 484 calls, every bit
+cargo test --release            # the bundled answer key (tests/golden): 522 calls, every bit
 ```
 
 No R is needed for the tests. The key is rebuilt, inside the container of the original
@@ -128,13 +138,13 @@ by hand.
 | `src/abf.rs` | `check_dataset`, `process.dataset`, `coloc.abf`, `finemap.abf`; `prepare_numeric` is the same without text, for the batch command |
 | `src/bf.rs` | `coloc.bf_bf`, `finemap.bf` |
 | `src/sens.rs` | the numbers of `sensitivity`, the rule parser, glibc's `log10` |
-| `src/rtext.rs` | R's order of names (`collate`, `sort_key`) and numbers as text (`format_r`) |
+| `src/susie.rs` | `runsusie` and `coloc.susie`: the fits by the susie_fast program, then `coloc.bf_bf` |
 | `src/batch.rs` | the batch command: reading, the rules of the pipeline, the fast and the plain path, threads |
 | `src/cli.rs`, `src/main.rs` | the single-call commands and the command line |
 | `src/tabix.rs`, `src/pread.rs`, `src/fread.rs` | reading a window of a bgzip table; numbers as `fread` reads them |
 | `src/selftest.rs` | `selftest`: cases of the key compiled into the program |
 | `r/coloc_fast.R` | the functions for R |
-| `tests/golden.rs`, `tests/collate.rs` | the comparison with the key; R's order of names, `fread` parsing |
+| `tests/golden.rs`, `tests/fread.rs` | the comparison with the key (the `susie_*` cases need `SUSIE_FAST=/path/susie_fast` or susie_fast on the PATH, and are listed as not run without it); `fread` parsing |
 | `validation/golden/` | the scripts that make the key |
 | `validation/public/` | the public campaign: download, the pipeline in R, the comparisons |
 | `validation/bench/`, `validation/sampled.py` | the benchmarks; running a command with CPU time and memory sampled |
@@ -143,7 +153,7 @@ by hand.
 ## Rules for a change
 
 * **A change to a code path that affects results comes with the validation rerun:** `cargo
-  test --release`, and for `src/abf.rs`, `src/batch.rs`, `src/fread.rs`, `src/rtext.rs` and
+  test --release`, and for `src/abf.rs`, `src/batch.rs`, `src/fread.rs`, `src/susie.rs` and
   `src/tabix.rs` the public campaign in exact mode (`docs/VALIDATION.md`, "Running it").
   The exact mode must stay identical; do not loosen a comparison.
 * **Speed-ups that keep the result** go into both modes. Check them against the plain path

@@ -92,10 +92,12 @@ first changes nothing, the second is a stop on input without any finite Bayes fa
 * **The smallest p-value.** `check_dataset()` warns when the smallest p-value of a dataset
   is above 1e-6, and prints it with five significant digits.
 
-## For the shared library
+## What went to the shared library
 
-Two things found here belong to `fast_core` and not to coloc: R's order of names (and
-`merge()` on top of it), and glibc's `log10`. They are in `src/rtext.rs` and `src/sens.rs`
-for now, each with its comparison against the original. And `lm()` of `fast_rstats` 0.2.0
-looks for every row among the rows it keeps, which costs 5 ms for 7,000 rows; `lm_one_pass()`
-gives the same bits in 0.1 ms and is what coloc_fast calls.
+Three things that coloc's results rest on are R's and the C library's, not coloc's, and
+were written for this port: the order R gives to names (which decides the order of
+`merge()`), numbers as text (`as.character()`, `format()`), and glibc's `log10`. They are in
+`fast_core` 0.3.0 (`fast_rstats::text`, `fast_libm::log10`), each with its answer key. One
+thing was noticed there and not changed: `lm()` of `fast_rstats` looks for every row among
+the rows it keeps, which costs 5 ms for 7,000 rows; `lm_one_pass()` gives the same bits in
+0.1 ms and is what coloc_fast calls.

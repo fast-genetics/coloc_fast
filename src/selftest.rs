@@ -65,7 +65,7 @@ pub fn run() -> i32 {
     }
     println!("bundled cases against coloc 5.2.3 in R 4.3.3 ({n} calls, every number bit for bit): {}", if ok { "ok" } else { "MISMATCH" });
     let mut names: Vec<&str> = file("collate/names.txt").lines().collect();
-    names.sort_by(|a, b| crate::rtext::collate(a, b));
+    names.sort_by(|a, b| fast_rstats::text::collate(a, b));
     let ok_names = names.iter().copied().eq(file("collate/sorted.txt").lines());
     println!("the order of {} names against R's: {}", names.len(), if ok_names { "ok" } else { "MISMATCH" });
     if ok && ok_names { 0 } else { 1 }

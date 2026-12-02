@@ -7,10 +7,10 @@ description = "Colocalisation of two traits from summary statistics: the numbers
 repository = "https://github.com/fast-genetics/coloc_fast"
 
 [dependencies]
-fast_base = { git = "https://github.com/fast-genetics/fast_core", tag = "v0.2.0" }
-fast_libm = { git = "https://github.com/fast-genetics/fast_core", tag = "v0.2.0" }
-fast_rlib = { git = "https://github.com/fast-genetics/fast_core", tag = "v0.2.0" }
-fast_rstats = { git = "https://github.com/fast-genetics/fast_core", tag = "v0.2.0" }
+fast_base = { git = "https://github.com/fast-genetics/fast_core", tag = "v0.3.0" }
+fast_libm = { git = "https://github.com/fast-genetics/fast_core", tag = "v0.3.0" }
+fast_rlib = { git = "https://github.com/fast-genetics/fast_core", tag = "v0.3.0" }
+fast_rstats = { git = "https://github.com/fast-genetics/fast_core", tag = "v0.3.0" }
 
 flate2 = "1"
 zune-inflate = { version = "0.2", default-features = false }
@@ -25,3 +25,4 @@ codegen-units = 1
 
 [profile.test]
 opt-level = 2
+

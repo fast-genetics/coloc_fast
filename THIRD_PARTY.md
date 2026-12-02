@@ -16,28 +16,20 @@ and warnings are coloc's.
     Authors: Chris Wallace, Claudia Giambartolomei, Vincent Plagnol
     Licence: GPL (version 2 or 3)
 
-## R
+## susieR
 
-`src/rtext.rs` reproduces what R 4.3.3 (https://www.r-project.org, GPL-2 or later) does with
-text on the way to a result of coloc: the order of `order()` for character vectors, which
-`merge()` uses, and `as.character()` and `format()` of numbers. The order itself is that of
-the Unicode collation (CLDR root) that R takes from the ICU library; its table for the
-ASCII characters was read from R's own output (`tests/golden/collate`).
-
-## The GNU C Library (glibc)
-
-`log10` in `src/sens.rs` follows glibc 2.39, `sysdeps/ieee754/dbl-64/e_log10.c`:
-
-    Copyright (C) 1993 by Sun Microsystems, Inc. All rights reserved.
-    Developed at SunPro, a Sun Microsystems, Inc. business.
-    Permission to use, copy, modify, and distribute this software is freely granted,
-    provided that this notice is preserved.
+`coloc.susie()` fits each trait with `susie_rss()` of susieR 0.14.2
+(https://github.com/stephenslab/susieR, BSD 3-clause). coloc_fast does not contain that fit:
+it runs the susie_fast program for it (https://github.com/fast-genetics/susie_fast,
+GPL-3.0-or-later), which carries susieR's notice.
 
 ## fast_core, susie_fast
 
-The long-double sums, `exp`, `log`, `pow`, R's normal distribution functions, `lm` and the
-answer-key harness come from fast_core (https://github.com/fast-genetics/fast_core,
-GPL-3.0-or-later), which lists its own sources. `src/tabix.rs`, `src/pread.rs` and
+What coloc's results rest on in R and in the C library comes from fast_core: the long-double
+sums, `exp`, `log`, `log10`, `pow`, R's normal distribution functions, `lm`, the order R gives
+to names and the rows of `merge()`, numbers as text, and the answer-key harness
+(https://github.com/fast-genetics/fast_core, GPL-3.0-or-later, version 0.3.0), which lists
+its own sources (R, glibc, the reference BLAS). `src/tabix.rs`, `src/pread.rs` and
 `src/fread.rs` were taken from susie_fast (https://github.com/fast-genetics/susie_fast,
 GPL-3.0-or-later). `validation/golden/lib.R`, `parse_exact.py` and `check_inputs.py` were
 taken from mr_fast (https://github.com/fast-genetics/mr_fast, GPL-3.0-only for the tool; these

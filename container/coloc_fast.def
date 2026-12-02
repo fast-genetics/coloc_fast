@@ -1,0 +1,38 @@
+# Apptainer / Singularity image of coloc_fast, built from source. From a clean checkout of a tag:
+#   apptainer build coloc_fast-X.Y.Z-x86_64.sif container/coloc_fast.def
+#   apptainer run coloc_fast-X.Y.Z-x86_64.sif selftest
+Bootstrap: docker
+From: rust:1-bookworm
+Stage: build
+
+%files
+    Cargo.toml /src/Cargo.toml
+    Cargo.lock /src/Cargo.lock
+    rust-toolchain.toml /src/rust-toolchain.toml
+    src /src/src
+    tests/golden/abf_shared_rs /src/tests/golden/abf_shared_rs
+    tests/golden/err_dup_snp /src/tests/golden/err_dup_snp
+    tests/golden/finemap_shared /src/tests/golden/finemap_shared
+    tests/golden/bf_same_snps /src/tests/golden/bf_same_snps
+    tests/golden/sens_shared /src/tests/golden/sens_shared
+    tests/golden/collate /src/tests/golden/collate
+
+%post
+    cd /src && cargo build --release --locked
+
+Bootstrap: docker
+From: debian:bookworm-slim
+Stage: final
+
+%files from build
+    /src/target/release/coloc_fast /usr/local/bin/coloc_fast
+
+%test
+    coloc_fast selftest
+
+%runscript
+    exec coloc_fast "$@"
+
+%help
+    coloc_fast: colocalisation of two traits from summary statistics, the numbers of the R
+    package coloc. Commands: batch, abf, finemap, bf, finemap-bf, sensitivity, selftest.

@@ -9,6 +9,9 @@ fn names_sort_as_in_r() {
     let want = lines("sorted.txt");
     let bad = x.iter().zip(&want).position(|(a, b)| a != b);
     assert!(bad.is_none(), "first difference at {:?}: {:?} against R's {:?}", bad, bad.map(|i| &x[i]), bad.map(|i| &want[i]));
+    let mut y = lines("names.txt");
+    y.sort_by_key(|s| coloc_fast::rtext::sort_key(s));
+    assert!(y == want, "the order by sort keys is not R's");
 }
 #[test]
 fn keys_of_two_columns_sort_as_in_r() {

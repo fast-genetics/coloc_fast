@@ -12,6 +12,9 @@ fast_libm = { git = "https://github.com/fast-genetics/fast_core", tag = "v0.2.0"
 fast_rlib = { git = "https://github.com/fast-genetics/fast_core", tag = "v0.2.0" }
 fast_rstats = { git = "https://github.com/fast-genetics/fast_core", tag = "v0.2.0" }
 
+flate2 = "1"
+md-5 = "0.10"
+
 [profile.release]
 opt-level = 3
 lto = true

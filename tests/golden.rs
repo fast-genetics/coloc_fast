@@ -2,6 +2,7 @@
 // original): every call of every case must give the original's warnings, error or value, with
 // every bit of every number.
 use coloc_fast::abf::{check_dataset, coloc_abf, finemap_abf, Dataset};
+use coloc_fast::bf::{coloc_bf_bf, finemap_bf, Bf};
 use fast_base::golden::{self, Call, Case};
 use fast_base::{Outcome, Value};
 
@@ -17,6 +18,13 @@ fn dataset(case: &Case, call: &Call, k: usize) -> Dataset {
     for e in ["N", "s", "sdY"] { if let Some(v) = call.arg(&format!("{e}{k}")) { d.set(e, Value::dbl(vec![num(v)])); } }
     d
 }
+/// A matrix of log Bayes factors from its table (one row per credible set); `first` takes the
+/// first row alone, as the named vector the original was given.
+fn bf(case: &Case, file: &str, first: bool) -> Bf {
+    let t = case.table(file);
+    let n = if first { 1 } else { t.nrow() };
+    Bf { names: t.names.clone(), rows: (0..n).map(|i| t.cols.iter().map(|c| fast_base::table::parse_f64(&c[i]).unwrap()).collect()).collect() }
+}
 fn outcome(warnings: Vec<String>, value: Result<Value, String>) -> Outcome { Outcome { warnings, value } }
 
 fn port(case: &Case, call: &Call) -> Option<Outcome> {
@@ -31,6 +39,15 @@ fn port(case: &Case, call: &Call) -> Option<Outcome> {
         }
         "finemap.abf" => { let v = finemap_abf(&dataset(case, call, 1), p("p1", 1e-4), &mut w); Some(outcome(w, v)) }
         "check_dataset" => { let v = check_dataset(&dataset(case, call, 1), "1", &mut w).map(|_| Value::Null); Some(outcome(w, v)) }
+        "coloc.bf_bf" | "finemap.bf" => {
+            // a prior per variant is not ported
+            if ["p1", "p2", "p12"].iter().any(|n| call.arg(n).map(|v| v.starts_with('v')).unwrap_or(false)) { return None; }
+            let b1 = bf(case, "bf1.tsv", call.arg("vector1").is_some());
+            if call.function == "finemap.bf" { return Some(outcome(w, finemap_bf(&b1, p("p1", 1e-4)))); }
+            let b2 = bf(case, "bf2.tsv", call.arg("vector2").is_some());
+            let v = coloc_bf_bf(&b1, &b2, p("p1", 1e-4), p("p2", 1e-4), p("p12", 5e-6), p("overlap.min", 0.5), call.arg("trim_by_posterior") != Some("0"), &mut w);
+            Some(outcome(w, v))
+        }
         _ => None,
     }
 }
@@ -44,3 +61,4 @@ fn report(prefix: &str) {
 #[test] fn abf() { report("abf_"); }
 #[test] fn errors() { report("err_"); }
 #[test] fn finemap() { report("finemap_"); }
+#[test] fn bayes_factors() { report("bf_"); }

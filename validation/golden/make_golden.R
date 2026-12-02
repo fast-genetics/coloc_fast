@@ -246,6 +246,8 @@ susie_case <- function(name, tr, specs) {
     if (isTRUE(sp$shuffle)) { o <- rev(seq_len(nrow(t2))); for (e in c("snp", "position", "beta", "varbeta", "MAF")) D2[[e]] <- D2[[e]][o] }
     pri <- sp[intersect(names(sp), c("p1", "p2", "p12", "overlap.min", "trim_by_posterior"))]
     set.seed(sp$seed)
+    sa <- list(); if (!is.null(sp$maxit)) sa$maxit <- sp$maxit; if (!is.null(sp$norepeat)) sa$repeat_until_convergence <- FALSE
+    if (length(sa)) pri$susie.args <- sa
     lines <- run_original(nm, quiet(do.call(coloc.susie, c(list(dataset1 = D1, dataset2 = D2), pri))))
     writeLines(lines, file.path(dir, "expected", paste0(nm, ".txt")))
     calls[[nm]] <- list(fn = "coloc.susie", seed = sp$seed, args = do.call(arg, lapply(sp[setdiff(names(sp), c("fn", "seed"))], function(x) if (is.logical(x)) as.integer(x) else x)))
@@ -260,6 +262,8 @@ if ("susie" %in% parts) {
   susie_case("susie_distinct", susie_traits(120, 400, 802, 30, 90), sp)
   susie_case("susie_two_signals", susie_traits(150, 400, 803, c(30, 100), c(100, 140)), sp[c("default", "notrim", "priors")])
   susie_case("susie_three_one", susie_traits(150, 400, 804, c(20, 70, 120), 70, effect = 0.45), sp[c("default", "notrim", "shuffled")])
+  # maxit and repeat_until_convergence of runsusie: a first fit too short to converge
+  susie_case("susie_maxit", susie_traits(150, 400, 803, c(30, 100), c(100, 140)), list(maxit2 = ss(maxit = 2), maxit2_norepeat = ss(maxit = 2, norepeat = TRUE), maxit50_norepeat = ss(maxit = 50, norepeat = TRUE)))
   susie_case("susie_null_one", susie_traits(100, 400, 805, 50, integer(0)), sp[c("default", "notrim")])
   susie_case("susie_null_both", susie_traits(100, 400, 806, integer(0), integer(0)), sp[c("default")])
   susie_case("susie_strong", susie_traits(120, 400, 807, c(25, 60), c(60, 95), effect = 1.2), sp[c("default", "notrim", "priors", "cc")])

@@ -19,9 +19,10 @@ const HELP: &str = "coloc_fast: colocalisation of two traits from summary statis
   coloc_fast bf --bf1 TABLE --bf2 TABLE [--p1 --p2 --p12 --overlap-min X --no-trim] [--out PREFIX]
       coloc.bf_bf() of two matrices of log Bayes factors (one column per variant, one row per credible set)
   coloc_fast susie --d1 TABLE --d2 TABLE --ld MATRIX [--ld2 MATRIX] --type1 .. --n1 N --n2 N [--p1 --p2 --p12 --overlap-min X --no-trim]
-                   [--seed 1] [--susie-fast PATH] [--susie-args '--L 5 ...'] [--out PREFIX]
+                   [--seed 1] [--max-iter 100] [--no-repeat] [--susie-fast PATH] [--susie-args '--L 5 ...'] [--out PREFIX]
       coloc.susie(): a SuSiE fit of each trait (by the susie_fast program, which must be on the PATH or named),
-      then every pair of their credible sets. MATRIX: the LD matrix as a table whose header names the variants
+      then every pair of their credible sets. A fit that has not converged is run again with 100 times
+      the iterations, without an end, as in coloc; --no-repeat stops with an error instead. MATRIX: the LD matrix as a table whose header names the variants
   coloc_fast finemap-bf --bf TABLE [--p1] [--out PREFIX]                                       finemap.bf()
   coloc_fast sensitivity --summary PREFIX.summary.tsv --rule 'H4 > 0.5' [--npoints 100] [--out PREFIX]
       the posteriors again over a grid of p12, and whether each passes the rule (the numbers of sensitivity())

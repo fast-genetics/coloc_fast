@@ -61,6 +61,29 @@ posteriors of a row are missing, the function assigns to `pp.abf`, which does no
 it, and stops with `object 'pp.abf' not found`. Both are reproduced in both modes: the
 first changes nothing, the second is a stop on input without any finite Bayes factor.
 
+### 4. `runsusie()`: a fit that does not converge is repeated without an end
+
+`R/susie.R`:
+
+```r
+while(!converged) {
+  res=do.call(susie_rss, c(list(z=z, R=LD, max_iter=maxit), susie_args))
+  converged=res$converged
+  ...
+  if(!converged)
+    maxit=maxit * 100 # no point in half measures!
+}
+```
+
+The fit starts again from the beginning with 100, 10,000, 1,000,000 iterations and so on.
+SuSiE does not always converge: with summary statistics of a very large study and LD from a
+reference panel it can go round in a cycle. The call then does not return. On public data
+(GWAS of more than a million people, LD from 1000 Genomes) this happened in a large share of
+the pairs tried ([VALIDATION.md](VALIDATION.md)). coloc_fast does the same in both modes,
+as the fits are the original's; what it gains is that each round is much shorter.
+`--max-iter N --no-repeat` is `maxit = N, repeat_until_convergence = FALSE`: one fit, and a
+stop with an error if it has not converged.
+
 ## Odd, intended or harmless, and reproduced in both modes
 
 * **The last column is the null.** `logbf_to_pp()` is called with `last_is_null = TRUE` on

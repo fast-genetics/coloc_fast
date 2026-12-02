@@ -134,7 +134,7 @@ pub fn run(cmd: &str, a: &Args) -> Result<i32, String> {
             Ok(finish(w, v, a.get("--out"), "bf"))
         }
         "susie" => {
-            a.check(&["--d1", "--d2", "--ld", "--ld2", "--type1", "--type2", "--n1", "--n2", "--s1", "--s2", "--sdy1", "--sdy2", "--p1", "--p2", "--p12", "--overlap-min", "--seed", "--susie-fast", "--susie-args", "--out"], &["--exact", "--no-trim"])?;
+            a.check(&["--d1", "--d2", "--ld", "--ld2", "--type1", "--type2", "--n1", "--n2", "--s1", "--s2", "--sdy1", "--sdy2", "--p1", "--p2", "--p12", "--overlap-min", "--seed", "--susie-fast", "--susie-args", "--max-iter", "--out"], &["--exact", "--no-trim", "--no-repeat"])?;
             let parse: fn(&str) -> f64 = if exact { parse_fread } else { parse_exact };
             let ld = |path: &str| -> Result<crate::abf::Ld, String> {
                 let t = fast_base::Table::read(std::path::Path::new(path))?;
@@ -146,6 +146,8 @@ pub fn run(cmd: &str, a: &Args) -> Result<i32, String> {
             d2.ld = Some(match a.get("--ld2") { Some(f) => ld(f)?, None => d1.ld.clone().unwrap() });
             let extra: Vec<String> = a.get("--susie-args").map(|s| s.split_whitespace().map(|x| x.to_string()).collect()).unwrap_or_default();
             let mut run = crate::susie::Runner::new(a.get("--susie-fast").unwrap_or("susie_fast"), p("--seed", 1.0)? as u32, extra)?;
+            run.max_iter = p("--max-iter", 100.0)? as usize;
+            run.repeat = !a.flag("--no-repeat");
             let v = crate::susie::coloc_susie(&d1, &d2, p("--p1", 1e-4)?, p("--p2", 1e-4)?, p("--p12", 5e-6)?, p("--overlap-min", 0.5)?, !a.flag("--no-trim"), &mut run, &mut w);
             Ok(finish(w, v, a.get("--out"), "bf"))
         }

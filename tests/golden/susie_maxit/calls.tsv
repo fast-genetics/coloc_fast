@@ -1,0 +1,4 @@
+call	fn	seed	args
+maxit2	coloc.susie	1	type1=quant;N1=400;type2=quant;N2=400;maxit=2
+maxit2_norepeat	coloc.susie	1	type1=quant;N1=400;type2=quant;N2=400;maxit=2;norepeat=1
+maxit50_norepeat	coloc.susie	1	type1=quant;N1=400;type2=quant;N2=400;maxit=50;norepeat=1

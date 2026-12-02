@@ -18,6 +18,10 @@ pub struct Runner {
     pub dir: PathBuf,
     pub seed: u32,
     pub extra: Vec<String>,
+    /// `maxit`: the iterations of the first fit (100)
+    pub max_iter: usize,
+    /// `repeat_until_convergence` (true)
+    pub repeat: bool,
     calls: usize,
 }
 /// What is needed of one fit.
@@ -41,7 +45,7 @@ impl Runner {
     pub fn new(program: &str, seed: u32, extra: Vec<String>) -> Result<Runner, String> {
         let dir = std::env::temp_dir().join(format!("coloc_fast_susie_{}_{:x}", std::process::id(), std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.subsec_nanos()).unwrap_or(0)));
         std::fs::create_dir_all(&dir).map_err(|e| format!("cannot create {}: {e}", dir.display()))?;
-        Ok(Runner { program: program.to_string(), dir, seed, extra, calls: 0 })
+        Ok(Runner { program: program.to_string(), dir, seed, extra, max_iter: 100, repeat: true, calls: 0 })
     }
     /// `susie_rss(z = z, R = ld, n = n, max_iter = max_iter)` by susie_fast, in its exact mode.
     pub fn fit(&mut self, z: &[f64], ld: &[f64], n: f64, max_iter: usize) -> Result<Fit, String> {
@@ -93,10 +97,13 @@ pub fn runsusie(d: &Dataset, suffix: &str, run: &mut Runner, w: &mut Vec<String>
     let mut r = Vec::with_capacity(idx.len() * idx.len());
     for &i in &idx { for &j in &idx { r.push(ld.m[i * k + j]); } }
     let n = d.num("N").and_then(|x| x.first().copied()).unwrap_or(f64::NAN);
-    let mut max_iter = 100usize;
+    let mut max_iter = run.max_iter;
     loop {
         let fit = run.fit(&z, &r, n, max_iter)?;
         if fit.converged { return Ok((fit, snp)); }
+        // susieR's warning, which the caller of coloc.susie sees
+        w.push(format!("IBSS algorithm did not converge in {max_iter} iterations!\n                  Please check consistency between summary statistics and LD matrix.\n                  See https://stephenslab.github.io/susieR/articles/susierss_diagnostic.html"));
+        if !run.repeat { return Err(format!("susie_rss() did not converge in {max_iter} iterations. Try running with run_until_convergence=TRUE")); }
         max_iter = max_iter.saturating_mul(100);
     }
 }

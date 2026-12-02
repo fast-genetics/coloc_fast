@@ -73,3 +73,23 @@ coloc_fast_bf_bf <- function(bf1, bf2, p1 = 1e-4, p2 = 1e-4, p12 = 5e-6, overlap
   if (file.exists(paste0(out, ".results.tsv"))) { res$results <- .coloc_fast_read(paste0(out, ".results.tsv")); res$priors <- c(p1 = p1, p2 = p2, p12 = p12) }
   res
 }
+# As coloc::coloc.susie(dataset1, dataset2): the datasets carry their LD matrix (element LD,
+# with the variants as row and column names). The two SuSiE fits are made by the susie_fast
+# program: on the PATH, or options(susie_fast.bin = "/path/susie_fast"). seed is what
+# set.seed() would be before the call; it matters only for credible sets of more than 100 variants.
+coloc_fast_susie <- function(dataset1, dataset2, p1 = 1e-4, p2 = 1e-4, p12 = 5e-6, overlap.min = 0.5, trim_by_posterior = TRUE, seed = 1L, exact = FALSE) {
+  dir <- tempfile("coloc_fast_"); dir.create(dir); on.exit(unlink(dir, recursive = TRUE))
+  f1 <- file.path(dir, "d1.tsv"); f2 <- file.path(dir, "d2.tsv"); l1 <- file.path(dir, "ld1.tsv"); l2 <- file.path(dir, "ld2.tsv"); out <- file.path(dir, "out")
+  v1 <- .coloc_fast_write(dataset1, f1); v2 <- .coloc_fast_write(dataset2, f2)
+  wr <- function(m, f) { if (is.null(m)) stop("LD required"); if (!is.matrix(m)) stop("LD must be of class matrix")
+    if (nrow(m) != ncol(m)) stop("LD not square"); if (!identical(colnames(m), rownames(m))) stop("LD rownames != colnames")
+    utils::write.table(as.data.frame(apply(m, 2, .coloc_fast_num, simplify = FALSE), check.names = FALSE), f, sep = "\t", quote = FALSE, row.names = FALSE) }
+  wr(dataset1$LD, l1); same <- identical(dataset1$LD, dataset2$LD); if (!same) wr(dataset2$LD, l2)
+  sf <- getOption("susie_fast.bin", "")
+  .coloc_fast_run(c("susie", "--d1", f1, "--d2", f2, "--ld", l1, if (!same) c("--ld2", l2), .coloc_fast_args(dataset1, 1, v1), .coloc_fast_args(dataset2, 2, v2),
+                    "--p1", sprintf("%.17g", p1), "--p2", sprintf("%.17g", p2), "--p12", sprintf("%.17g", p12), "--overlap-min", sprintf("%.17g", overlap.min),
+                    if (!trim_by_posterior) "--no-trim", "--seed", as.character(seed), if (nzchar(sf)) c("--susie-fast", sf), "--out", out, if (exact) "--exact"))
+  res <- list(summary = .coloc_fast_read(paste0(out, ".summary.tsv")))
+  if (file.exists(paste0(out, ".results.tsv"))) { res$results <- .coloc_fast_read(paste0(out, ".results.tsv")); res$priors <- c(p1 = p1, p2 = p2, p12 = p12) }
+  res
+}

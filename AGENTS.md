@@ -91,7 +91,10 @@ coloc_fast sensitivity --summary pair.summary.tsv --rule 'H4 > 0.5' --out sens
   names the variants (`--ld2` if the second trait has another). The fits are made by the
   susie_fast program (2.2.0 or newer): on the PATH, or `--susie-fast PATH`. `--seed` is
   `set.seed()` before the call (it matters only for credible sets of more than 100
-  variants); `--susie-args '--L 5'` passes options to the fits.
+  variants); `--susie-args '--L 5'` passes options to the fits. A fit that has not converged
+  is run again with 100 times the iterations, without an end, as coloc does, and with a
+  large GWAS and LD from a reference panel that happens: give `--max-iter 10000 --no-repeat`
+  to get an error instead of a call that does not return.
 * `sensitivity` gives the posteriors over a grid of `p12` and whether each passes the rule.
   A rule may hold `H0` to `H4`, numbers, `+ - * /`, comparisons, `&` and `|`.
 * Numbers are written so that reading them gives the same double.

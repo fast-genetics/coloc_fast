@@ -56,6 +56,8 @@ fn port(case: &Case, call: &Call) -> Option<Outcome> {
             let (d1, mut d2) = (with(1), with(2));
             if call.arg("shuffle").is_some() { for (_, v) in d2.elems.iter_mut() { match v { Value::Dbl(x, _) if x.len() > 1 => x.reverse(), Value::Int(x, _) if x.len() > 1 => x.reverse(), Value::Str(x, _) if x.len() > 1 => x.reverse(), _ => {} } } }
             let mut run = coloc_fast::susie::Runner::new(&program, call.seed.unwrap_or(1), Vec::new()).unwrap();
+            if let Some(m) = call.arg("maxit") { run.max_iter = m.parse().unwrap(); }
+            run.repeat = call.arg("norepeat").is_none();
             let v = coloc_fast::susie::coloc_susie(&d1, &d2, p("p1", 1e-4), p("p2", 1e-4), p("p12", 5e-6), p("overlap.min", 0.5), call.arg("trim_by_posterior") != Some("0"), &mut run, &mut w);
             Some(outcome(w, v))
         }

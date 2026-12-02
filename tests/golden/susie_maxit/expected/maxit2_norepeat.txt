@@ -1,0 +1,2 @@
+maxit2_norepeat WARNING IBSS algorithm did not converge in 2 iterations!\n                  Please check consistency between summary statistics and LD matrix.\n                  See https://stephenslab.github.io/susieR/articles/susierss_diagnostic.html
+maxit2_norepeat ERROR susie_rss() did not converge in 2 iterations. Try running with run_until_convergence=TRUE

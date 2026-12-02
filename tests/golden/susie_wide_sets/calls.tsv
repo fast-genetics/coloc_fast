@@ -1,0 +1,3 @@
+call	fn	seed	args
+default	coloc.susie	1	type1=quant;N1=400;type2=quant;N2=400
+seed7	coloc.susie	7	type1=quant;N1=400;type2=quant;N2=400

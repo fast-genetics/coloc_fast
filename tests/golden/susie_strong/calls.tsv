@@ -1,0 +1,5 @@
+call	fn	seed	args
+default	coloc.susie	1	type1=quant;N1=400;type2=quant;N2=400
+notrim	coloc.susie	1	type1=quant;N1=400;type2=quant;N2=400;trim_by_posterior=0
+priors	coloc.susie	1	type1=quant;N1=400;type2=quant;N2=400;p1=0.001;p2=1.0000000000000001e-05;p12=9.9999999999999995e-07
+cc	coloc.susie	1	type1=cc;N1=400;type2=cc;N2=400

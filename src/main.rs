@@ -18,6 +18,10 @@ const HELP: &str = "coloc_fast: colocalisation of two traits from summary statis
   coloc_fast finemap --d TABLE --type quant|cc [--n --s --sdy] [--p1] [--out PREFIX]           finemap.abf()
   coloc_fast bf --bf1 TABLE --bf2 TABLE [--p1 --p2 --p12 --overlap-min X --no-trim] [--out PREFIX]
       coloc.bf_bf() of two matrices of log Bayes factors (one column per variant, one row per credible set)
+  coloc_fast susie --d1 TABLE --d2 TABLE --ld MATRIX [--ld2 MATRIX] --type1 .. --n1 N --n2 N [--p1 --p2 --p12 --overlap-min X --no-trim]
+                   [--seed 1] [--susie-fast PATH] [--susie-args '--L 5 ...'] [--out PREFIX]
+      coloc.susie(): a SuSiE fit of each trait (by the susie_fast program, which must be on the PATH or named),
+      then every pair of their credible sets. MATRIX: the LD matrix as a table whose header names the variants
   coloc_fast finemap-bf --bf TABLE [--p1] [--out PREFIX]                                       finemap.bf()
   coloc_fast sensitivity --summary PREFIX.summary.tsv --rule 'H4 > 0.5' [--npoints 100] [--out PREFIX]
       the posteriors again over a grid of p12, and whether each passes the rule (the numbers of sensitivity())
@@ -47,7 +51,7 @@ fn main() {
                 Err(e) => { eprintln!("coloc_fast batch: {e}"); std::process::exit(2) }
             }
         }
-        Some(cmd @ ("abf" | "finemap" | "bf" | "finemap-bf" | "sensitivity")) => {
+        Some(cmd @ ("abf" | "finemap" | "bf" | "finemap-bf" | "susie" | "sensitivity")) => {
             match coloc_fast::cli::run(cmd, &coloc_fast::cli::Args(a.clone())) {
                 Ok(status) => std::process::exit(status),
                 Err(e) => { eprintln!("coloc_fast {cmd}: {e}"); std::process::exit(2) }

@@ -133,6 +133,22 @@ pub fn run(cmd: &str, a: &Args) -> Result<i32, String> {
             let v = coloc_bf_bf(&read_bf(a.need("--bf1")?)?, &read_bf(a.need("--bf2")?)?, p("--p1", 1e-4)?, p("--p2", 1e-4)?, p("--p12", 5e-6)?, p("--overlap-min", 0.5)?, !a.flag("--no-trim"), &mut w);
             Ok(finish(w, v, a.get("--out"), "bf"))
         }
+        "susie" => {
+            a.check(&["--d1", "--d2", "--ld", "--ld2", "--type1", "--type2", "--n1", "--n2", "--s1", "--s2", "--sdy1", "--sdy2", "--p1", "--p2", "--p12", "--overlap-min", "--seed", "--susie-fast", "--susie-args", "--out"], &["--exact", "--no-trim"])?;
+            let parse: fn(&str) -> f64 = if exact { parse_fread } else { parse_exact };
+            let ld = |path: &str| -> Result<crate::abf::Ld, String> {
+                let t = fast_base::Table::read(std::path::Path::new(path))?;
+                if t.nrow() != t.names.len() { return Err(format!("{path}: an LD matrix needs as many rows as it has columns (the header names the variants)")); }
+                Ok(crate::abf::Ld { names: t.names.clone(), m: (0..t.nrow()).flat_map(|i| t.cols.iter().map(move |c| parse(&c[i]))).collect() })
+            };
+            let (mut d1, mut d2) = (read_dataset(a.need("--d1")?, a, "1", exact)?, read_dataset(a.need("--d2")?, a, "2", exact)?);
+            d1.ld = Some(ld(a.need("--ld")?)?);
+            d2.ld = Some(match a.get("--ld2") { Some(f) => ld(f)?, None => d1.ld.clone().unwrap() });
+            let extra: Vec<String> = a.get("--susie-args").map(|s| s.split_whitespace().map(|x| x.to_string()).collect()).unwrap_or_default();
+            let mut run = crate::susie::Runner::new(a.get("--susie-fast").unwrap_or("susie_fast"), p("--seed", 1.0)? as u32, extra)?;
+            let v = crate::susie::coloc_susie(&d1, &d2, p("--p1", 1e-4)?, p("--p2", 1e-4)?, p("--p12", 5e-6)?, p("--overlap-min", 0.5)?, !a.flag("--no-trim"), &mut run, &mut w);
+            Ok(finish(w, v, a.get("--out"), "bf"))
+        }
         "finemap-bf" => {
             a.check(&["--bf", "--p1", "--out"], &["--exact"])?;
             let v = finemap_bf(&read_bf(a.need("--bf")?)?, p("--p1", 1e-4)?);

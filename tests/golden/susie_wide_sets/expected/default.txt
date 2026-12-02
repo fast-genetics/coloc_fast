@@ -1,0 +1,2 @@
+default WARNING minimum p value is: 0.00058982\nIf this is what you expected, this is not a problem.\nIf this is not as small as you expected, please check you supplied var(beta) and not sd(beta) for the varbeta argument. If that's not the explanation, please check the 02_data vignette.
+default$nsnps NA

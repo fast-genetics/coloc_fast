@@ -17,6 +17,15 @@ use std::collections::HashMap;
 #[derive(Clone, Debug, Default)]
 pub struct Dataset {
     pub elems: Vec<(String, Value)>,
+    /// The element `LD`, a correlation matrix with the names of its variants; taken as the last
+    /// element of the list.
+    pub ld: Option<Ld>,
+}
+/// A square matrix with one name per row and column, row after row.
+#[derive(Clone, Debug, Default)]
+pub struct Ld {
+    pub names: Vec<String>,
+    pub m: Vec<f64>,
 }
 impl Dataset {
     pub fn get(&self, name: &str) -> Option<&Value> { self.elems.iter().find(|(n, _)| n == name).map(|(_, v)| v) }
@@ -74,12 +83,19 @@ fn rmax(x: &[f64]) -> f64 {
 }
 
 /// `check_dataset(d, suffix)`: stops at the first problem, as the original does.
-pub fn check_dataset(d: &Dataset, suffix: &str, w: &mut Vec<String>) -> Result<(), String> {
-    let nd: Vec<&str> = d.elems.iter().map(|(n, _)| n.as_str()).filter(|n| RECOGNISED.contains(n)).collect();
+pub fn check_dataset(d: &Dataset, suffix: &str, w: &mut Vec<String>) -> Result<(), String> { check_dataset_req(d, suffix, &["type", "snp"], w) }
+/// `check_dataset(d, suffix, req)`: `req` names the elements that must be there (`runsusie` asks for others).
+pub fn check_dataset_req(d: &Dataset, suffix: &str, req: &[&str], w: &mut Vec<String>) -> Result<(), String> {
+    let mut nd: Vec<&str> = d.elems.iter().map(|(n, _)| n.as_str()).filter(|n| RECOGNISED.contains(n)).collect();
+    if d.ld.is_some() { nd.push("LD"); }
     let has = |n: &str| nd.contains(&n);
-    let missing: Vec<&str> = ["type", "snp"].into_iter().filter(|r| !has(r)).collect();
+    let missing: Vec<&str> = req.iter().copied().filter(|r| !has(r)).collect();
     if !missing.is_empty() { return Err(format!("dataset {suffix}: missing required element(s) {}", missing.join(", "))); }
-    for v in &nd { if any_na(d.get(v).unwrap()) { return Err(format!("dataset {suffix}: {v} contains missing values")); } }
+    for v in &nd {
+        let na = if *v == "LD" { d.ld.as_ref().unwrap().m.iter().any(|x| x.is_nan()) } else { any_na(d.get(v).unwrap()) };
+        if na { return Err(format!("dataset {suffix}: {v} contains missing values")); }
+    }
+    if !has("type") { return Err("argument is of length zero".into()); }
     let ty = d.text("type").unwrap_or_default();
     if ty != "quant" && ty != "cc" { return Err(format!("dataset {suffix}: type must be quant or cc")); }
     let snp = as_character(d.get("snp").unwrap());
@@ -116,6 +132,10 @@ pub fn check_dataset(d: &Dataset, suffix: &str, w: &mut Vec<String>) -> Result<(
     }
     if ty == "quant" && !has("sdY") && !(has("MAF") && has("N")) {
         return Err(format!("dataset {suffix}: must give sdY for type quant, or, if sdY unknown, MAF and N so it can be estimated"));
+    }
+    if let Some(ld) = &d.ld {
+        let cols: std::collections::HashSet<&str> = ld.names.iter().map(|s| s.as_str()).collect();
+        if snp.iter().any(|s| !cols.contains(s.as_str())) { return Err("colnames in LD do not contain all SNPs".into()); }
     }
     Ok(())
 }

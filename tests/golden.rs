@@ -46,6 +46,19 @@ fn port(case: &Case, call: &Call) -> Option<Outcome> {
             let get = |n: &str| match o_get(&obj, n) { Value::Dbl(v, _) => v.clone(), _ => Vec::new() };
             Some(outcome(w, coloc_fast::sens::sensitivity(&get("summary"), &get("priors"), call.arg("rule").unwrap_or(""), 100, true)))
         }
+        "coloc.susie" => {
+            // the fits are made by the susie_fast program: without it these cases cannot run
+            let program = std::env::var("SUSIE_FAST").unwrap_or_else(|_| "susie_fast".into());
+            if std::process::Command::new(&program).arg("version").output().is_err() { return None; }
+            let t = case.table("ld.tsv");
+            let ld = coloc_fast::abf::Ld { names: t.names.clone(), m: (0..t.nrow()).flat_map(|i| t.cols.iter().map(move |c| fast_base::table::parse_f64(&c[i]).unwrap())).collect() };
+            let with = |k: usize| { let mut c = call.clone(); c.args.push((format!("cols{k}"), "snp,position,beta,varbeta,MAF".into())); let mut d = dataset(case, &c, k); d.ld = Some(ld.clone()); d };
+            let (d1, mut d2) = (with(1), with(2));
+            if call.arg("shuffle").is_some() { for (_, v) in d2.elems.iter_mut() { match v { Value::Dbl(x, _) if x.len() > 1 => x.reverse(), Value::Int(x, _) if x.len() > 1 => x.reverse(), Value::Str(x, _) if x.len() > 1 => x.reverse(), _ => {} } } }
+            let mut run = coloc_fast::susie::Runner::new(&program, call.seed.unwrap_or(1), Vec::new()).unwrap();
+            let v = coloc_fast::susie::coloc_susie(&d1, &d2, p("p1", 1e-4), p("p2", 1e-4), p("p12", 5e-6), p("overlap.min", 0.5), call.arg("trim_by_posterior") != Some("0"), &mut run, &mut w);
+            Some(outcome(w, v))
+        }
         "coloc.bf_bf" | "finemap.bf" => {
             // a prior per variant is not ported
             if ["p1", "p2", "p12"].iter().any(|n| call.arg(n).map(|v| v.starts_with('v')).unwrap_or(false)) { return None; }
@@ -70,3 +83,4 @@ fn report(prefix: &str) {
 #[test] fn finemap() { report("finemap_"); }
 #[test] fn bayes_factors() { report("bf_"); }
 #[test] fn sensitivity() { report("sens_"); }
+#[test] fn susie() { report("susie_"); }

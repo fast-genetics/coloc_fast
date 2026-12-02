@@ -1,12 +1,12 @@
 # Builds the bundled answer key (tier 1): small synthetic inputs and what the pinned original
 # (coloc 5.2.3 in R 4.3.3, see container/original) returns on them, for `cargo test` and
 # `selftest` to check the port without R.
-#   Rscript make_golden.R ../../tests/golden [abf|errors|finemap|bf|sens|collate]...
+#   Rscript make_golden.R ../../tests/golden [abf|errors|finemap|bf|sens|susie|collate]...
 # Run inside the container of the original. Nothing in tests/golden is edited by hand.
 here <- dirname(sub("--file=", "", grep("--file=", commandArgs(FALSE), value = TRUE)))
 source(file.path(here, "lib.R"))
 a <- commandArgs(TRUE); root <- a[1]
-parts <- if (length(a) > 1) a[-1] else c("abf", "errors", "finemap", "bf", "sens", "collate")
+parts <- if (length(a) > 1) a[-1] else c("abf", "errors", "finemap", "bf", "sens", "susie", "collate")
 dir.create(root, showWarnings = FALSE, recursive = TRUE)
 pdf(NULL)
 
@@ -215,6 +215,58 @@ if ("bf" %in% parts) {
   bf_case("bf_flat", { m <- bf_matrix(2, 40, 717, nm[1:40]); m[1, ] <- 0; m }, { m <- bf_matrix(2, 40, 718, nm[1:40]); m[2, 1:40] <- 5; m }, sp[c("default", "notrim", "fm")])
   bf_case("bf_extreme", bf_matrix(2, 40, 719, nm[1:40], peak = 2000), bf_matrix(2, 40, 720, nm[1:40], peak = 800), sp[c("default", "notrim", "priors", "fm")])
   bf_case("bf_negative", bf_matrix(2, 40, 721, nm[1:40], peak = -50), bf_matrix(2, 40, 722, nm[1:40], peak = 0), sp[c("default", "notrim", "fm")])
+}
+
+# ---- coloc.susie: two traits with their LD matrix; the SuSiE fits are part of the call ---------------
+susie_traits <- function(p, n, seed, causal1, causal2, effect = 0.35, ld = 0.75) {
+  set.seed(seed)
+  h <- matrix(rbinom(2 * n * p, 1, 0.3), 2 * n, p)                    # haplotypes with LD between neighbours
+  for (j in 2:p) { keep <- runif(2 * n) < ld; h[keep, j] <- h[keep, j - 1] }
+  flip <- runif(p) < 0.3; h[, flip] <- 1 - h[, flip]
+  G <- h[seq_len(n), ] + h[n + seq_len(n), ]
+  G <- G[, apply(G, 2, sd) > 0, drop = FALSE]; p <- ncol(G)
+  snp <- paste0("rs", 1000 + seq_len(p))
+  stat <- function(causal, eff) {
+    y <- rnorm(n); for (cc in causal[causal <= p]) y <- y + eff * scale(G[, cc])[, 1]
+    b <- apply(G, 2, function(g) cov(g, y) / var(g)); r <- apply(G, 2, function(g) cor(g, y))
+    v <- var(y) * (1 - r^2) / ((n - 2) * apply(G, 2, var))
+    data.frame(snp = snp, position = 5000L + 10L * seq_len(p), beta = r6(b), varbeta = r6(v), MAF = r6(pmin(colMeans(G) / 2, 1 - colMeans(G) / 2)), stringsAsFactors = FALSE)
+  }
+  LD <- cor(G); LD <- matrix(r6(LD), p, p); diag(LD) <- 1; dimnames(LD) <- list(snp, snp)
+  list(d1 = stat(causal1, effect), d2 = stat(causal2, effect), LD = LD, n = n)
+}
+susie_case <- function(name, tr, specs) {
+  dir <- new_case(root, name)
+  t1 <- write_input(tr$d1, file.path(dir, "d1.tsv")); t2 <- write_input(tr$d2, file.path(dir, "d2.tsv"))
+  ld <- as.matrix(write_input(as.data.frame(tr$LD, check.names = FALSE), file.path(dir, "ld.tsv"))); dimnames(ld) <- dimnames(tr$LD)
+  calls <- list()
+  for (nm in names(specs)) { sp <- specs[[nm]]
+    D1 <- c(dataset(t1, "snp,position,beta,varbeta,MAF", sp$type1, sp$N1, sp$s1, sp$sdY1), list(LD = ld))
+    D2 <- c(dataset(t2, "snp,position,beta,varbeta,MAF", sp$type2, sp$N2, sp$s2, sp$sdY2), list(LD = ld))
+    if (isTRUE(sp$shuffle)) { o <- rev(seq_len(nrow(t2))); for (e in c("snp", "position", "beta", "varbeta", "MAF")) D2[[e]] <- D2[[e]][o] }
+    pri <- sp[intersect(names(sp), c("p1", "p2", "p12", "overlap.min", "trim_by_posterior"))]
+    set.seed(sp$seed)
+    lines <- run_original(nm, quiet(do.call(coloc.susie, c(list(dataset1 = D1, dataset2 = D2), pri))))
+    writeLines(lines, file.path(dir, "expected", paste0(nm, ".txt")))
+    calls[[nm]] <- list(fn = "coloc.susie", seed = sp$seed, args = do.call(arg, lapply(sp[setdiff(names(sp), c("fn", "seed"))], function(x) if (is.logical(x)) as.integer(x) else x)))
+  }
+  save_calls(dir, calls)
+}
+if ("susie" %in% parts) {
+  ss <- function(...) utils::modifyList(list(type1 = "quant", N1 = 400, type2 = "quant", N2 = 400, seed = 1), list(...))
+  sp <- list(default = ss(), priors = ss(p1 = 1e-3, p2 = 1e-5, p12 = 1e-6), notrim = ss(trim_by_posterior = FALSE), overlap = ss(overlap.min = 0.9),
+             cc = ss(type1 = "cc", type2 = "cc"), sdy = ss(sdY1 = 1, sdY2 = 1.3), shuffled = ss(shuffle = TRUE), seed7 = ss(seed = 7), other_n = ss(N1 = 5000, N2 = 800))
+  susie_case("susie_shared", susie_traits(120, 400, 801, 40, 40), sp)
+  susie_case("susie_distinct", susie_traits(120, 400, 802, 30, 90), sp)
+  susie_case("susie_two_signals", susie_traits(150, 400, 803, c(30, 100), c(100, 140)), sp[c("default", "notrim", "priors")])
+  susie_case("susie_three_one", susie_traits(150, 400, 804, c(20, 70, 120), 70, effect = 0.45), sp[c("default", "notrim", "shuffled")])
+  susie_case("susie_null_one", susie_traits(100, 400, 805, 50, integer(0)), sp[c("default", "notrim")])
+  susie_case("susie_null_both", susie_traits(100, 400, 806, integer(0), integer(0)), sp[c("default")])
+  susie_case("susie_strong", susie_traits(120, 400, 807, c(25, 60), c(60, 95), effect = 1.2), sp[c("default", "notrim", "priors", "cc")])
+  susie_case("susie_wide_sets", susie_traits(400, 300, 808, 200, 200, effect = 0.22), sp[c("default", "seed7")])
+  # long blocks of near-perfect LD: credible sets of more than 100 variants, whose purity susieR computes on a random sample
+  susie_case("susie_wide_ld", susie_traits(320, 300, 809, 160, 160, effect = 0.5, ld = 0.997), sp[c("default", "seed7", "notrim")])
+  susie_case("susie_wide_ld_two", susie_traits(320, 300, 810, 60, 250, effect = 0.5, ld = 0.997), sp[c("default", "seed7")])
 }
 
 # ---- the order R gives to names (ICU collation, which decides the order of merge()) ------------------------

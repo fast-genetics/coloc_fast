@@ -1,0 +1,4 @@
+call	fn	seed	args
+default	coloc.susie	1	type1=quant;N1=400;type2=quant;N2=400
+notrim	coloc.susie	1	type1=quant;N1=400;type2=quant;N2=400;trim_by_posterior=0
+shuffled	coloc.susie	1	type1=quant;N1=400;type2=quant;N2=400;shuffle=1

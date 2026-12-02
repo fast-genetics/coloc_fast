@@ -11,3 +11,4 @@ pub mod tabix;
 pub mod rtext;
 pub mod selftest;
 pub mod sens;
+pub mod susie;

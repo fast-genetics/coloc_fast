@@ -172,7 +172,8 @@ by hand.
 * **Adding a bundled case:** add it to `validation/golden/make_golden.R`, rebuild the key in
   the container, run `python3 validation/golden/check_inputs.py tests/golden`, commit both.
   Only synthetic or public data.
-* **CI minutes:** 300 billed minutes a month. `ci.yml` runs once per pull request and on
+* **CI minutes:** no budget; count them at a release with `ci_minutes.sh` of the port-tool
+  skill and report the number. `ci.yml` runs once per pull request and on
   main; `release.yml` builds the four platforms on a tag or by hand
   (`gh workflow run release.yml --ref <branch>`); run it by hand before a release that
   touches platform-specific code, not on every push.

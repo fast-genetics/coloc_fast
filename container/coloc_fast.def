@@ -1,5 +1,7 @@
-# Apptainer / Singularity image of coloc_fast, built from source. From a clean checkout of a tag:
-#   apptainer build coloc_fast-X.Y.Z-x86_64.sif container/coloc_fast.def
+# Apptainer / Singularity image of coloc_fast, built from source, with the susie_fast program
+# beside it (it makes the SuSiE fits of `coloc_fast susie`). From a clean checkout of a tag,
+# with the Linux x86-64 binary of a susie_fast release (2.2.0 or newer), its checksum verified:
+#   apptainer build --build-arg susie_fast=/path/susie_fast-x86_64-linux coloc_fast-X.Y.Z-x86_64.sif container/coloc_fast.def
 #   apptainer run coloc_fast-X.Y.Z-x86_64.sif selftest
 Bootstrap: docker
 From: rust:1-bookworm
@@ -27,12 +29,21 @@ Stage: final
 %files from build
     /src/target/release/coloc_fast /usr/local/bin/coloc_fast
 
+%files
+    {{ susie_fast }} /usr/local/bin/susie_fast
+
+%post
+    chmod 755 /usr/local/bin/susie_fast
+
 %test
     coloc_fast selftest
+    susie_fast version
 
 %runscript
     exec coloc_fast "$@"
 
 %help
     coloc_fast: colocalisation of two traits from summary statistics, the numbers of the R
-    package coloc. Commands: batch, abf, finemap, bf, finemap-bf, sensitivity, selftest.
+    package coloc. Commands: batch, abf, finemap, susie, bf, finemap-bf, sensitivity, selftest.
+    Also holds susie_fast (https://github.com/fast-genetics/susie_fast, GPL-3.0-or-later), which
+    `coloc_fast susie` runs for the SuSiE fits: apptainer exec IMAGE susie_fast ...

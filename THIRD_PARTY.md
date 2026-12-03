@@ -21,7 +21,8 @@ and warnings are coloc's.
 `coloc.susie()` fits each trait with `susie_rss()` of susieR 0.14.2
 (https://github.com/stephenslab/susieR, BSD 3-clause). coloc_fast does not contain that fit:
 it runs the susie_fast program for it (https://github.com/fast-genetics/susie_fast,
-GPL-3.0-or-later), which carries susieR's notice.
+GPL-3.0-or-later), which carries susieR's notice. The Apptainer image of a release holds the
+binary of a susie_fast release beside coloc_fast.
 
 ## fast_core, susie_fast
 

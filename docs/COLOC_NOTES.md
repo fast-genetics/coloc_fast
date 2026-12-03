@@ -112,6 +112,17 @@ stop with an error if it has not converged.
 * **`sdY` is estimated with a warning.** For a quantitative trait without `sdY`, it is
   estimated from MAF and N by a regression through the origin, with the warning
   `estimating sdY from maf and varbeta, please directly supply sdY if known` at every call.
+* **A p-value stored as 0.** A large study stores a p-value below the smallest double as 0.
+  coloc takes z from `pvalues` only for a dataset without `beta` and `varbeta`, and stops
+  there on the first p-value of 0 (`pvalues should not be negative or exactly 0`): the
+  strongest variants are never lost or tied without a word. With `beta` and `varbeta` the
+  column `pvalues` is not read at all, not for the Bayes factors and not for the warning
+  below, whose p-values come from `beta` and `varbeta`. `batch` reads the effects and
+  standard errors of its tables and no p-value. So no quantity comes from a stored p-value
+  where the effect and its standard error are given, in both modes, and nothing was changed
+  (the test `a_stored_p_value_of_0_changes_nothing_when_the_effects_are_given`). A table
+  that has only p-values, some of them 0, cannot be used as it is: give effects and
+  variances.
 * **The smallest p-value.** `check_dataset()` warns when the smallest p-value of a dataset
   is above 1e-6, and prints it with five significant digits.
 

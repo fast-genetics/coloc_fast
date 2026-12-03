@@ -117,6 +117,9 @@ coloc itself; it exists so that a result can be checked from R.
 
 * Do not give `varbeta` the standard error: it is the variance (coloc warns when the
   smallest p-value looks too large for that reason, and so does coloc_fast).
+* Do not give `pvalues` and `MAF` in place of `beta` and `varbeta` when the table has the
+  effects: a p-value stored as 0 (below the smallest double) stops the call, as in coloc.
+  With `beta` and `varbeta` the column `pvalues` is not read.
 * Do not expect a prior per variant: `--p1`, `--p2`, `--p12` are single numbers.
 * Do not compare default-mode output with R bit for bit; use `--exact` for that.
 
@@ -147,7 +150,7 @@ by hand.
 | `src/tabix.rs`, `src/pread.rs`, `src/fread.rs` | reading a window of a bgzip table; numbers as `fread` reads them |
 | `src/selftest.rs` | `selftest`: cases of the key compiled into the program |
 | `r/coloc_fast.R` | the functions for R |
-| `tests/golden.rs`, `tests/fread.rs` | the comparison with the key (the `susie_*` cases need `SUSIE_FAST=/path/susie_fast` or susie_fast on the PATH, and are listed as not run without it); `fread` parsing |
+| `tests/golden.rs`, `tests/fread.rs`, `tests/pvalue.rs` | the comparison with the key (the `susie_*` cases need `SUSIE_FAST=/path/susie_fast` or susie_fast on the PATH, and are listed as not run without it); `fread` parsing; a p-value stored as 0 |
 | `validation/golden/` | the scripts that make the key |
 | `validation/public/` | the public campaign: download, the pipeline in R, the comparisons |
 | `validation/bench/`, `validation/sampled.py` | the benchmarks; running a command with CPU time and memory sampled |

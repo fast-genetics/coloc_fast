@@ -54,8 +54,8 @@ From source: `./build.sh` (needs a Rust toolchain).
 
 The `susie` command (`coloc.susie()`) also needs the
 [susie_fast](https://github.com/fast-genetics/susie_fast) program, 2.2.0 or newer, which makes
-the SuSiE fits: put it on the PATH or name it with `--susie-fast`. The containers do not
-include it yet.
+the SuSiE fits: put it on the PATH or name it with `--susie-fast`. The `.sif` image of the release includes
+it; the Docker image does not yet.
 
 ## Quick start
 

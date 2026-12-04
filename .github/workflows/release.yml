@@ -48,7 +48,6 @@ jobs:
     needs: version
     if: >-
       github.event_name == 'workflow_dispatch' ||
-      github.event_name == 'pull_request' ||
       (github.event_name == 'push' && needs.version.outputs.release == 'true')
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -92,7 +91,6 @@ jobs:
     needs: version
     if: >-
       github.event_name == 'workflow_dispatch' ||
-      github.event_name == 'pull_request' ||
       (github.event_name == 'push' && needs.version.outputs.release == 'true')
     runs-on: ubuntu-24.04
     timeout-minutes: 30
@@ -130,21 +128,6 @@ jobs:
           name: ${{ env.SIF }}
           path: dist/${{ env.SIF }}
           retention-days: 7
-
-  # TEMPORARY, to be removed again in this pull request: the build, the Apptainer image and
-  # the Docker image are tried on the pull request itself, nothing is pushed or published.
-  docker-try:
-    needs: version
-    if: github.event_name == 'pull_request'
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@v4
-      - name: Build and check the Docker image, nothing pushed
-        run: |
-          docker build -f container/Dockerfile -t try --build-arg SUSIE_FAST_VERSION=$SUSIE_FAST_VERSION .
-          docker run --rm try selftest
-          docker run --rm --entrypoint susie_fast try version
 
   publish:
     needs: [version, build, apptainer]

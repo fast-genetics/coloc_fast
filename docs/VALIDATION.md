@@ -65,17 +65,39 @@ posterior probabilities and the three priors with all their bits, the number of 
 and, in the run with digests, the MD5 of the warnings and of the whole per-variant table
 (`validation/public/compare.py`).
 
-**Platforms.** Linux x86-64 is the reference platform, and everything above was run there.
-coloc_fast takes nothing from the machine: the sums are R's long-double sums in integer
-arithmetic, `exp`, `log` and `pow` are fast_core's copies of glibc's, and the order of names
-is fast_core's table. The binaries for Linux arm64, macOS arm64 and Windows x86-64 are built
-and tested natively for every release (`release.yml`): the whole bundled key and `selftest`
-must give the reference's bits there too, with no tolerance. Rules per column are therefore
-not needed: every reported number is identical on all four platforms.
-One exception to "tested everywhere": the `susie_*` cases and the public `coloc.susie`
-pairs were run on Linux x86-64 only, because the workflows cannot fetch susie_fast while its
-repository is private. What `susie` adds on top of susie_fast (itself tested on the four
-platforms) is `coloc.bf_bf`, which is tested on all of them.
+## Platforms
+
+Linux x86-64 is the reference platform, and everything above was run there. A release holds
+the binary for it and an Apptainer image; on Linux arm64, macOS on Apple silicon and Windows
+x86-64 coloc_fast is built from source. What is known about those platforms:
+
+* coloc_fast takes nothing from the machine: the sums are R's long-double sums in integer
+  arithmetic, `exp`, `log` and `pow` are fast_core's copies of glibc's, and the order of
+  names is fast_core's table. fast_core tests its routines on all four platforms before each
+  of its releases. Rules per column are therefore not needed: the claim is that every
+  reported number is identical on all four platforms, with no tolerance.
+* The only code of coloc_fast's own that depends on the platform is reading a file at an
+  offset (`src/pread.rs`: `read_at` on Unix, `seek_read` on Windows). It has no vector or
+  assembly code, so there is no portable path to test beside it.
+* Last run on all four platforms: versions 0.1.0 and 0.1.1. For each, the release workflow of
+  that time built coloc_fast natively on Linux x86-64, Linux arm64, macOS on Apple silicon and
+  Windows x86-64 and ran the bundled key and `selftest` there: 484 of the 525 calls and the
+  order of 6,107 names, all identical to the reference's bits. The 41 `susie_*` calls and the
+  public `coloc.susie` pairs were run on Linux x86-64 only: they need the susie_fast program,
+  which those workflows did not have. What `susie` adds on top of susie_fast's fits is
+  `coloc.bf_bf`, whose cases (`bf_*`) were run on all four platforms. The platform statement
+  of susie_fast itself is in [its README](https://github.com/fast-genetics/susie_fast#install).
+* **Since version 0.1.2 nothing is run on those platforms.** No workflow of this repository
+  runs on them any more (fast-genetics/skills, issue 26). The source of 0.1.2 is that of
+  0.1.1, so what was run for 0.1.1 holds for 0.1.2. For a later change to the source the
+  other targets can only be compile-checked from Linux x86-64, with
+  `cargo check --release --tests --target aarch64-unknown-linux-gnu` (and
+  `aarch64-apple-darwin`, `x86_64-pc-windows-msvc`), which [AGENTS.md](../AGENTS.md) asks for
+  before a change is pushed. That finds code that does not compile there and is weaker than
+  running the tests there: it says nothing about the numbers. So no version after 0.1.1 is
+  called tested on all platforms.
+* `selftest` (nine calls and the order of 6,107 names, every bit) and `cargo test --release`
+  (the whole key) check a build on the machine where it is made.
 
 ## The bundled answer key
 
@@ -90,7 +112,7 @@ Synthetic data only.
 | `finemap_*` | 5 | `finemap.abf` on four kinds of signal and on 10,050 variants |
 | `bf_*` | 11 | `coloc.bf_bf` and `finemap.bf`: one to ten credible sets per trait, with and without the column `null`, partial and no overlap of the variants, trimming by `overlap.min`, flat, extreme and negative Bayes factors |
 | `sens_*` | 4 | `sensitivity` with five rules, one of them empty |
-| `susie_*` | 11 | `coloc.susie` on two traits with their LD matrix (120 to 400 variants, 300 or 400 people): a shared signal, distinct signals, two and three signals, no signal in one or in both traits, strong signals, and long blocks of near-perfect LD, whose credible sets have more than 100 variants so that susieR computes their purity on a random sample (two seeds); priors, trimming, `cc`, `sdY`, the second table in another order; `maxit` and `repeat_until_convergence` with a first fit too short to converge. These cases need the susie_fast program (`SUSIE_FAST=/path/susie_fast cargo test --release`); without it the test lists them as not run, which is the case in CI while susie_fast's release is not public |
+| `susie_*` | 11 | `coloc.susie` on two traits with their LD matrix (120 to 400 variants, 300 or 400 people): a shared signal, distinct signals, two and three signals, no signal in one or in both traits, strong signals, and long blocks of near-perfect LD, whose credible sets have more than 100 variants so that susieR computes their purity on a random sample (two seeds); priors, trimming, `cc`, `sdY`, the second table in another order; `maxit` and `repeat_until_convergence` with a first fit too short to converge. These cases need the susie_fast program (`SUSIE_FAST=/path/susie_fast cargo test --release`; releases of susie_fast hold a binary); without it the test lists them as not run, which is what the CI of this repository does, as its jobs do not provide susie_fast |
 | `collate` | 1 | R's own `order()` of 6,107 names, of pairs of name and position as `merge()` keys them, and `as.character()` of awkward numbers |
 
 The inputs have six significant digits, and `validation/golden/check_inputs.py` verifies

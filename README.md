@@ -5,13 +5,13 @@
 <p align="center">
   <a href="https://github.com/fast-genetics/coloc_fast/releases/latest"><img alt="release" src="https://img.shields.io/github/v/release/fast-genetics/coloc_fast?color=2a78d6"></a>
   <a href="LICENSE"><img alt="license" src="https://img.shields.io/badge/license-GPL--3.0-2a78d6"></a>
-  <a href="#install"><img alt="platform" src="https://img.shields.io/badge/platform-Linux%20%7C%20macOS%20%7C%20Windows-59636e"></a>
+  <a href="#install"><img alt="platform" src="https://img.shields.io/badge/platform-Linux%20x86--64%20binary%20%7C%20others%20from%20source-59636e"></a>
   <a href="docs/VALIDATION.md"><img alt="validated" src="https://img.shields.io/badge/validated-72%2C825%20pairs%20identical-1baf7a"></a>
 </p>
 
 | 16× | 0 of 72,825 | 1 file |
 |:---:|:---:|:---:|
-| less CPU time for a whole run, from the tables to the posteriors | pairs differ from coloc 5.2.3 | no dependencies, Linux, macOS, Windows |
+| less CPU time for a whole run, from the tables to the posteriors | pairs differ from coloc 5.2.3 | no dependencies; a Linux x86-64 binary, other systems from source |
 
 coloc_fast is a rewrite in Rust of the colocalisation tests of coloc (`coloc.abf`,
 `coloc.bf_bf` and what goes with them), together with the work around them: reading the
@@ -37,25 +37,36 @@ curl -L -o coloc_fast https://github.com/fast-genetics/coloc_fast/releases/lates
 chmod +x coloc_fast && ./coloc_fast selftest
 ```
 
-One file, nothing else to install. For other systems replace the last part of the address:
+One file, nothing else to install: Linux on Intel or AMD, glibc 2.17 or newer, the reference
+platform, where results are identical to coloc 5.2.3 in R. On other systems build it from
+source, which needs a Rust toolchain and a minute:
 
-| System | File | Results |
-|---|---|---|
-| Linux, Intel or AMD (glibc 2.17 or newer) | `coloc_fast-x86_64-linux` | identical to coloc 5.2.3 in R (the reference platform) |
-| Linux, arm64 (glibc 2.17 or newer) | `coloc_fast-aarch64-linux` | identical to the reference |
-| macOS 11 or newer, Apple silicon | `coloc_fast-arm64-macos` | identical to the reference |
-| Windows 10 or newer, x86-64 | `coloc_fast-x86_64-windows.exe` | identical to the reference |
+```bash
+git clone https://github.com/fast-genetics/coloc_fast && cd coloc_fast
+cargo build --release && target/release/coloc_fast selftest
+```
 
-`selftest` runs nine bundled cases and compares every bit. On macOS, a file downloaded with
-a browser first needs `xattr -d com.apple.quarantine coloc_fast-arm64-macos`. Containers:
-`apptainer pull docker://ghcr.io/fast-genetics/coloc_fast:latest` (or
-`docker run ghcr.io/fast-genetics/coloc_fast:latest`), or the `.sif` file of the release.
-From source: `./build.sh` (needs a Rust toolchain).
+| System | Results |
+|---|---|
+| Linux, arm64 | identical to the reference |
+| macOS on Apple silicon | identical to the reference |
+| Windows, x86-64 | identical to the reference |
+
+`selftest` checks the build on your machine: it runs nine bundled calls and the order of
+6,107 names and compares every bit with what R returned. coloc_fast has no tolerance on any
+platform, so identity is the only check it makes. "Identical" is the bundled key and
+`selftest`, last run on a machine of each kind for version 0.1.1. No binary is released for
+these three systems and no workflow runs on them any more, so later versions are not tested
+there; [docs/VALIDATION.md](docs/VALIDATION.md#platforms) says what else is known. Containers:
+`docker run ghcr.io/fast-genetics/coloc_fast:latest` (or
+`apptainer pull docker://ghcr.io/fast-genetics/coloc_fast:latest`), or the Apptainer image
+of the release, `coloc_fast-X.Y.Z-x86_64.sif`.
 
 The `susie` command (`coloc.susie()`) also needs the
 [susie_fast](https://github.com/fast-genetics/susie_fast) program, 2.2.0 or newer, which makes
-the SuSiE fits: put it on the PATH or name it with `--susie-fast`. The `.sif` image of the release includes
-it; the Docker image does not yet.
+the SuSiE fits (its releases hold a binary for Linux x86-64): put it on the PATH or name it
+with `--susie-fast`. The Apptainer image of the release includes it, and the Docker image
+from version 0.1.2 on.
 
 ## Quick start
 
@@ -88,10 +99,13 @@ results exactly, errors included, for reproducing an existing analysis.
 | The plain path without shortcuts, and four threads, against the fast path on one | 72,825 pairs | **0** |
 
 This is the exact mode on Linux x86-64, the reference platform, where "the same" means every
-bit of every number. The other three platforms are tested for every release against the same
-stored results and are identical too, because coloc_fast takes nothing from the machine: the
-long-double sums, `exp`, `log` and the order of names come with it (from fast_core). Every row can be
-reproduced from public or synthetic data: [docs/VALIDATION.md](docs/VALIDATION.md).
+bit of every number. coloc_fast takes nothing from the machine: the long-double sums, `exp`,
+`log` and the order of names come with it (from fast_core), and the other platforms gave the
+same bits where they were tried: the bundled key (484 of its 525 calls; the 41 of
+`coloc.susie` need susie_fast) and `selftest` were run natively on Linux arm64, macOS on
+Apple silicon and Windows x86-64 for versions 0.1.0 and 0.1.1. Later versions are not run
+there. Every row can be reproduced from public or synthetic data:
+[docs/VALIDATION.md](docs/VALIDATION.md).
 
 <a name="errors-that-are-fixed"></a>
 <details>

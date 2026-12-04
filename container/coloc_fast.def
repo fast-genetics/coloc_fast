@@ -1,8 +1,10 @@
 # Apptainer / Singularity image of coloc_fast, built from source, with the susie_fast program
-# beside it (it makes the SuSiE fits of `coloc_fast susie`). From a clean checkout of a tag,
-# with the Linux x86-64 binary of a susie_fast release (2.2.0 or newer), its checksum verified:
+# beside it (it makes the SuSiE fits of `coloc_fast susie`). From a clean checkout, with the
+# Linux x86-64 binary of a susie_fast release (2.2.0 or newer), its checksum verified:
 #   apptainer build --build-arg susie_fast=/path/susie_fast-x86_64-linux coloc_fast-X.Y.Z-x86_64.sif container/coloc_fast.def
 #   apptainer run coloc_fast-X.Y.Z-x86_64.sif selftest
+# The image of a release is built this way by .github/workflows/release.yml (job apptainer),
+# which downloads the pinned susie_fast release and verifies its checksum file.
 Bootstrap: docker
 From: rust:1-bookworm
 Stage: build

@@ -48,7 +48,7 @@ line_chart <- function(name, title, subtitle, series, xlab, unit, alt) {
     }
 }
 bar_chart <- function(name, rows, alt) {
-    W <- 760; H <- 80 * length(rows); x0 <- 0; x1 <- 560
+    W <- 760; H <- 80 * length(rows); x0 <- 0; x1 <- 470
     for (mode in names(theme)) {
         t <- theme[[mode]]
         s <- c(sprintf('<svg xmlns="http://www.w3.org/2000/svg" width="%d" height="%d" viewBox="0 0 %d %d" role="img" aria-label="%s" font-family="-apple-system,BlinkMacSystemFont,\'Segoe UI\',\'Noto Sans\',Helvetica,Arial,sans-serif">', W, H, W, H, alt),

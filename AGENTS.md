@@ -25,9 +25,19 @@ curl -L -o coloc_fast https://github.com/fast-genetics/coloc_fast/releases/lates
 chmod +x coloc_fast && ./coloc_fast selftest     # Linux x86-64, glibc 2.17 or newer, nothing else needed
 ```
 
-Other platforms, same release page: `coloc_fast-aarch64-linux`, `coloc_fast-arm64-macos`,
-`coloc_fast-x86_64-windows.exe`; all give the same numbers. Containers:
-`ghcr.io/fast-genetics/coloc_fast:X.Y.Z` and `coloc_fast-X.Y.Z-x86_64.sif` on the release page.
+Other platforms (Linux arm64, macOS on Apple silicon, Windows x86-64): no binary is
+released. Build from source, which needs a Rust toolchain, and run `selftest`:
+
+```bash
+git clone https://github.com/fast-genetics/coloc_fast && cd coloc_fast
+cargo build --release && target/release/coloc_fast selftest
+```
+
+The numbers are the reference's, with no tolerance: the bundled key and `selftest` gave the
+reference's bits on all four platforms for 0.1.0 and 0.1.1, and nothing has been run there
+since (docs/VALIDATION.md, "Platforms"). `selftest` compares every bit and says so. Containers:
+`ghcr.io/fast-genetics/coloc_fast:X.Y.Z` and `coloc_fast-X.Y.Z-x86_64.sif` on the release
+page; both hold susie_fast.
 
 ## The two modes
 
@@ -154,7 +164,7 @@ by hand.
 | `validation/golden/` | the scripts that make the key |
 | `validation/public/` | the public campaign: download, the pipeline in R, the comparisons |
 | `validation/bench/`, `validation/sampled.py` | the benchmarks; running a command with CPU time and memory sampled |
-| `docs/` | VALIDATION, BENCHMARKS, COLOC_NOTES (errors of the original), DETAILS |
+| `docs/` | VALIDATION, BENCHMARKS, COLOC_NOTES (errors of the original), DETAILS; `releases/vX.Y.Z.md` the notes of each version |
 
 ## Rules for a change
 
@@ -171,19 +181,36 @@ by hand.
 * **Never call `f64::exp`, `ln`, `powf` or another function of the system's maths library in
   code that produces results.** Use fast_core's (`fast_libm::Glibc`, `fast_rlib`,
   `fast_rstats`); a function that is missing there is added there.
-* **No code that only one architecture can run** without a portable path beside it.
+* **No code that only one architecture can run** without a portable path beside it. The only
+  code of its own that depends on the platform is `src/pread.rs`. Check the other targets
+  before pushing: `cargo check --release --tests --target aarch64-apple-darwin` (and
+  `x86_64-pc-windows-msvc`, `aarch64-unknown-linux-gnu`), after `rustup target add`. That is
+  weaker than running the tests there, and it is all that is available: no workflow runs on
+  those platforms.
 * **Adding a bundled case:** add it to `validation/golden/make_golden.R`, rebuild the key in
   the container, run `python3 validation/golden/check_inputs.py tests/golden`, commit both.
   Only synthetic or public data.
 * **CI minutes:** no budget; count them at a release with `ci_minutes.sh` of the port-tool
-  skill and report the number. `ci.yml` runs once per pull request and on
-  main; `release.yml` builds the four platforms on a tag or by hand
-  (`gh workflow run release.yml --ref <branch>`); run it by hand before a release that
-  touches platform-specific code, not on every push.
-* **Releasing:** tag `vX.Y.Z` on a commit of main that CI has tested; `release.yml` attaches
-  the four binaries and pushes the Docker image; then build the Apptainer image locally from
-  a clean checkout of the tag (`apptainer build coloc_fast-X.Y.Z-x86_64.sif
-  container/coloc_fast.def`), run `selftest` in it, and attach it with its checksum.
+  skill and report the number. `ci.yml` runs on Linux x86-64 once per pull request and on
+  main. `release.yml` builds and tests the Linux x86-64 binary and the Apptainer image when a
+  new version reaches main; started by hand (`gh workflow run release.yml --ref <branch>`) it
+  does the same and publishes nothing: do that once when `container/coloc_fast.def`,
+  `container/Dockerfile` or the build changes. No workflow here runs on macOS, Windows or
+  Linux arm64 (fast-genetics/skills, issue 26). Both files are the templates of the port-tool
+  skill.
+* **Releasing.** A release is made by merging a pull request: raise `version` in
+  `Cargo.toml` (and in the `coloc_fast` entry of `Cargo.lock`) and write
+  `docs/releases/vX.Y.Z.md` (what changed, and any result that changes) in it. A new version
+  without its notes fails the pull request. When it is merged, `release.yml` builds and tests
+  the Linux x86-64 binary, builds the Apptainer image from `container/coloc_fast.def` and
+  runs `selftest` in it, tags the merge commit `vX.Y.Z`, publishes the release with the notes,
+  the binary, the image and their checksums, and pushes the Docker image
+  `ghcr.io/fast-genetics/coloc_fast`. Nobody makes a tag or an image by hand. No binary is
+  released for the other platforms.
+* **susie_fast in the images.** Both images hold the Linux x86-64 binary of a susie_fast
+  release, its checksum verified against the release's `.sha256` file. The version is
+  `SUSIE_FAST_VERSION` in `release.yml`; the default of `ARG SUSIE_FAST_VERSION` in
+  `container/Dockerfile` must be the same. The bundled `susie_*` cases are not run in CI.
 * Contributions: [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## What must never be written here

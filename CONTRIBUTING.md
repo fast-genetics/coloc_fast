@@ -1,4 +1,4 @@
-# Contributing to cojo_fast
+# Contributing to coloc_fast
 
 * A result that differs from the original: open an "Output differs from the original" issue here. It is the most useful report there is.
 * Working on this repository (build, tests, where things are): see the second part of [AGENTS.md](AGENTS.md).

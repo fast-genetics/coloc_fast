@@ -6,6 +6,34 @@ on this repository.
 
 # Part 1: using the tool
 
+## What of the original is here, and what is not
+
+coloc_fast is not all of the R package coloc 5.2.3. It covers colocalisation of two traits,
+with one causal variant or with SuSiE.
+
+| Here | As |
+|---|---|
+| `coloc.abf()`, with `check_dataset()` and `process.dataset()` | `abf`, `batch` |
+| `finemap.abf()` | `finemap` |
+| `coloc.bf_bf()`, `finemap.bf()` | `bf`, `finemap-bf` |
+| `coloc.susie()` with `runsusie()` (the fits by susie_fast) | `susie` |
+| The numbers of `sensitivity()` | `sensitivity` |
+| A pipeline over many loci and QTL datasets | `batch` |
+
+| Not here | Why |
+|---|---|
+| The plots | presentation |
+| `coloc.signals()`, `finemap.signals()` | the conditioning method that `coloc.susie()` replaced, with an answer key of its own to build |
+| `findends()`, `findpeaks()` and the simulation helpers | not run at scale |
+| A prior per variant | no defined result in coloc 5.2.3 |
+| `back_calculate_lbf()`, `coloc.susie_bf()` | not ported so far |
+| In `batch`, other table formats and other rules for matching variants | not options yet; bring the tables into the two formats |
+
+To have a part added, look first whether it is listed here, then propose it in an issue of
+[fast-genetics/skills](https://github.com/fast-genetics/skills/issues) that names this tool: a part
+of coloc is added to this tool, not made as a new one. The method is the
+[`extend-tool` skill](https://github.com/fast-genetics/skills/blob/main/plugins/fast-genetics/skills/extend-tool/SKILL.md).
+
 ## When to use it, and when coloc is fine
 
 * **Many pairs read from tables** (GWAS loci against the genes of QTL datasets): use

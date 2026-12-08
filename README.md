@@ -23,6 +23,8 @@ For one pair, or a few hundred already in an R session, use coloc: a single call
 milliseconds and coloc_fast is not faster there. This tool is for the pairs that sit in
 tables, in their thousands and millions.
 
+It covers `coloc.abf()`, `finemap.abf()`, `coloc.bf_bf()`, `coloc.susie()` and the numbers of `sensitivity()`, not all of coloc: [what is here and what is not](AGENTS.md#what-of-the-original-is-here-and-what-is-not).
+
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/img/speedup-dark.svg">
   <img alt="CPU time of a pipeline in R with coloc 5.2.3 against coloc_fast: 800 GWAS loci against three tissues, 72,825 pairs, 27 minutes against 102 seconds; the MHC in 24 windows, 5,570 pairs, 171 seconds against 17" src="docs/img/speedup-light.svg" width="760">

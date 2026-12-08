@@ -260,13 +260,6 @@ time around the calls: reading, subsetting and joining tables, and building data
 | Other code followed | [fast_core](https://github.com/fast-genetics/fast_core) 0.3.0 for everything of R and of the C library that the results rest on (long-double sums, `lm`, the normal distribution, the maths functions, the order of names and `merge()`, numbers as text); susie_fast for the SuSiE fits of `coloc.susie` and for the table reader (notices in [THIRD_PARTY.md](THIRD_PARTY.md)) |
 | Licence of coloc_fast | GPL-3.0-or-later |
 
-The method is colocalisation by approximate Bayes factors, by Giambartolomei, Wallace and
-colleagues; please cite their papers, not this repository:
-
-* Giambartolomei C, Vukcevic D, Schadt EE, et al. Bayesian test for colocalisation between pairs of genetic association studies using summary statistics. *PLoS Genetics* 2014; 10: e1004383.
-* Wallace C. Eliciting priors and relaxing the single causal variant assumption in colocalisation analyses. *PLoS Genetics* 2020; 16: e1008720.
-* Wallace C. A more accurate method for colocalisation analysis allowing for multiple causal variants. *PLoS Genetics* 2021; 17: e1009440.
-
 ## More
 
 - [AGENTS.md](AGENTS.md): every command and option, compact, for people, scripts and AI agents, and how to work on this repository
@@ -276,3 +269,29 @@ colleagues; please cite their papers, not this repository:
 - [CONTRIBUTING.md](CONTRIBUTING.md): how to report a result that differs from the original, and how to contribute
 
 Written by Claude (Anthropic's AI model) under the direction of nickhir.
+
+## How to cite
+
+coloc is the work of Claudia Giambartolomei, Chris Wallace and colleagues. Please cite their
+papers:
+
+* Giambartolomei C, Vukcevic D, Schadt EE, et al. (2014). [Bayesian test for colocalisation
+  between pairs of genetic association studies using summary statistics](https://doi.org/10.1371/journal.pgen.1004383).
+  *PLoS Genetics* 10:e1004383.
+* Wallace C (2020). [Eliciting priors and relaxing the single causal variant assumption in
+  colocalisation analyses](https://doi.org/10.1371/journal.pgen.1008720). *PLoS Genetics*
+  16:e1008720.
+* Wallace C (2021). [A more accurate method for colocalisation analysis allowing for multiple
+  causal variants](https://doi.org/10.1371/journal.pgen.1009440). *PLoS Genetics* 17:e1009440.
+  For `coloc.susie()`, with the SuSiE papers (listed in
+  [susie_fast](https://github.com/fast-genetics/susie_fast#how-to-cite)).
+
+A sentence to copy if you have used coloc_fast:
+
+**With `--exact`:**
+
+> Colocalisation analysis was performed with coloc ([Giambartolomei et al., 2014](https://doi.org/10.1371/journal.pgen.1004383); [Wallace, 2020](https://doi.org/10.1371/journal.pgen.1008720)) using coloc_fast v0.1.2, a reimplementation of coloc 5.2.3 that, run with `--exact` as here, reproduces its results exactly.
+
+**Without `--exact` (the default mode):**
+
+> Colocalisation analysis was performed with coloc ([Giambartolomei et al., 2014](https://doi.org/10.1371/journal.pgen.1004383); [Wallace, 2020](https://doi.org/10.1371/journal.pgen.1008720)) using coloc_fast v0.1.2, a reimplementation of coloc 5.2.3 that, in the default mode used here, gives the results of coloc apart from three documented changes: numbers are read as the nearest double, the joined variants keep the order of the first table, and the grid of `sensitivity()` is corrected.

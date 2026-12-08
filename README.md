@@ -286,9 +286,7 @@ papers:
   For `coloc.susie()`, with the SuSiE papers (listed in
   [susie_fast](https://github.com/fast-genetics/susie_fast#how-to-cite)).
 
-In your methods, also say that you used coloc_fast, which version, and whether you ran it
-with `--exact`. A sentence to copy; change the version to the one you ran
-(`coloc_fast --version`).
+A sentence to copy if you have used coloc_fast:
 
 **With `--exact`:**
 

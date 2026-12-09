@@ -200,6 +200,12 @@ by hand.
   test --release`, and for `src/abf.rs`, `src/batch.rs`, `src/fread.rs`, `src/susie.rs` and
   `src/tabix.rs` the public campaign in exact mode (`docs/VALIDATION.md`, "Running it").
   The exact mode must stay identical; do not loosen a comparison.
+* **Raising the tag of a shared crate** (`fast_core`) is not a change to a code path that affects
+  results: a released routine there never changes a bit, and that repository's CI holds it
+  to that. It comes with the bundled key (`cargo test --release`), which CI runs on the pull request
+  (the `susie_*` cases are not run in CI: run them once with `SUSIE_FAST` set), and with nothing more; the public campaign is for changes to the code of this repository.
+  The pull request is opened by the crate's release, and says whether a routine used here
+  was rewritten: then see [CONTRIBUTING.md, "Raising a pin"](https://github.com/fast-genetics/skills/blob/main/CONTRIBUTING.md#raising-a-pin).
 * **Speed-ups that keep the result** go into both modes. Check them against the plain path
   (`COLOC_FAST_PLAIN=1 coloc_fast batch ...` must write the same file).
 * **A correction or a change that leaves coloc's path of operations** goes into the default

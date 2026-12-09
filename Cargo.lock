@@ -100,18 +100,18 @@ checksum = "0e9c71c2167ca323c882b99918929403426e2373ea17242ff5653e0d5e1058be"
 
 [[package]]
 name = "fast_base"
-version = "0.3.0"
-source = "git+https://github.com/fast-genetics/fast_core?tag=v0.3.0#c94801f90e28a78f4f5af8ed1cea65d7fcb51397"
+version = "0.14.0"
+source = "git+https://github.com/fast-genetics/fast_core?tag=v0.14.0#e59cd59e18dba3476424785f23b7917b6b5a7f74"
 
 [[package]]
 name = "fast_libm"
-version = "0.3.0"
-source = "git+https://github.com/fast-genetics/fast_core?tag=v0.3.0#c94801f90e28a78f4f5af8ed1cea65d7fcb51397"
+version = "0.14.0"
+source = "git+https://github.com/fast-genetics/fast_core?tag=v0.14.0#e59cd59e18dba3476424785f23b7917b6b5a7f74"
 
 [[package]]
 name = "fast_rlib"
-version = "0.3.0"
-source = "git+https://github.com/fast-genetics/fast_core?tag=v0.3.0#c94801f90e28a78f4f5af8ed1cea65d7fcb51397"
+version = "0.14.0"
+source = "git+https://github.com/fast-genetics/fast_core?tag=v0.14.0#e59cd59e18dba3476424785f23b7917b6b5a7f74"
 dependencies = [
  "fast_base",
  "fast_libm",
@@ -119,11 +119,12 @@ dependencies = [
 
 [[package]]
 name = "fast_rstats"
-version = "0.3.0"
-source = "git+https://github.com/fast-genetics/fast_core?tag=v0.3.0#c94801f90e28a78f4f5af8ed1cea65d7fcb51397"
+version = "0.14.0"
+source = "git+https://github.com/fast-genetics/fast_core?tag=v0.14.0#e59cd59e18dba3476424785f23b7917b6b5a7f74"
 dependencies = [
  "fast_base",
  "fast_libm",
+ "flate2",
 ]
 
 [[package]]

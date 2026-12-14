@@ -150,7 +150,7 @@ coloc 5.2.3 does not give five probabilities. Long form: [docs/COLOC_NOTES.md](d
 | `selftest` | | |
 
 `--exact` on any of them. Not available: `coloc.signals()` and `finemap.signals()`, the
-plots, a prior per variant, other column names in `batch`. From R:
+plots, a prior per variant, other column names in `batch`. A prefix of `--out` can be used again: files of an earlier run that the new run does not write are removed. From R:
 [`r/coloc_fast.R`](r/coloc_fast.R). Everything in detail: [AGENTS.md](AGENTS.md).
 
 </details>
@@ -290,8 +290,8 @@ A sentence to copy if you have used coloc_fast:
 
 **With `--exact`:**
 
-> Colocalisation analysis was performed with coloc ([Giambartolomei et al., 2014](https://doi.org/10.1371/journal.pgen.1004383); [Wallace, 2020](https://doi.org/10.1371/journal.pgen.1008720)) using coloc_fast v0.1.2, a reimplementation of coloc 5.2.3 that, run with `--exact` as here, reproduces its results exactly.
+> Colocalisation analysis was performed with coloc ([Giambartolomei et al., 2014](https://doi.org/10.1371/journal.pgen.1004383); [Wallace, 2020](https://doi.org/10.1371/journal.pgen.1008720)) using coloc_fast v0.1.3, a reimplementation of coloc 5.2.3 that, run with `--exact` as here, reproduces its results exactly.
 
 **Without `--exact` (the default mode):**
 
-> Colocalisation analysis was performed with coloc ([Giambartolomei et al., 2014](https://doi.org/10.1371/journal.pgen.1004383); [Wallace, 2020](https://doi.org/10.1371/journal.pgen.1008720)) using coloc_fast v0.1.2, a reimplementation of coloc 5.2.3 that, in the default mode used here, gives the results of coloc apart from three documented changes: numbers are read as the nearest double, the joined variants keep the order of the first table, and the grid of `sensitivity()` is corrected.
+> Colocalisation analysis was performed with coloc ([Giambartolomei et al., 2014](https://doi.org/10.1371/journal.pgen.1004383); [Wallace, 2020](https://doi.org/10.1371/journal.pgen.1008720)) using coloc_fast v0.1.3, a reimplementation of coloc 5.2.3 that, in the default mode used here, gives the results of coloc apart from three documented changes: numbers are read as the nearest double, the joined variants keep the order of the first table, and the grid of `sensitivity()` is corrected.

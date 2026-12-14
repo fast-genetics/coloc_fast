@@ -81,10 +81,16 @@ fn doubles(v: Option<&Value>) -> Vec<f64> { match v { Some(Value::Dbl(x, _)) => 
 /// Warnings to standard error as R shows them; then the value, or the error with exit status 1.
 fn finish(w: Vec<String>, v: Result<Value, String>, out: Option<&str>, kind: &str) -> i32 {
     for m in &w { eprintln!("Warning: {m}"); }
-    let v = match v { Ok(v) => v, Err(e) => { eprintln!("Error: {e}"); return 1; } };
+    let prefix = out.unwrap_or("-");
+    let file = |part: &str| if prefix == "-" { "-".to_string() } else { format!("{prefix}.{part}.tsv") };
+    // Files of an earlier run under this prefix never stay next to the output of this one: what this
+    // run does not write is removed (a summary without per-variant table), and a run that stops
+    // removes every file it would have written.
+    let drop = |parts: &[&str]| { if prefix != "-" { for p in parts { let _ = std::fs::remove_file(if p.is_empty() { format!("{prefix}.tsv") } else { format!("{prefix}.{p}.tsv") }); } } };
+    let all: &[&str] = match kind { "abf" | "bf" | "finemap-bf" => &["summary", "results"], _ => &[""] };
+    let v = match v { Ok(v) => v, Err(e) => { drop(all); eprintln!("Error: {e}"); return 1; } };
+    if matches!(kind, "bf" | "finemap-bf") && !matches!(list_get(&v, "results"), Some(Value::Frame(_))) { drop(&["results"]); }
     let res = (|| -> Result<(), String> {
-        let prefix = out.unwrap_or("-");
-        let file = |part: &str| if prefix == "-" { "-".to_string() } else { format!("{prefix}.{part}.tsv") };
         match kind {
             "abf" => {
                 let (s, p) = (doubles(list_get(&v, "summary")), doubles(list_get(&v, "priors")));

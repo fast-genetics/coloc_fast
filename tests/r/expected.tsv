@@ -1,0 +1,55 @@
+kind	case	outcome
+battery	valid input	accept nsnps=60 H4=0.999999348353
+battery	varbeta scalar	reject
+battery	beta scalar	reject
+battery	MAF scalar	reject
+battery	position scalar	reject
+battery	snp scalar	reject
+battery	varbeta of half the length	reject
+battery	varbeta of length 2	reject
+battery	varbeta one short	reject
+battery	MAF one long	reject
+battery	snp as factor	reject
+battery	duplicated snp	reject
+battery	NA in beta	reject
+battery	NA in snp	reject
+battery	NA in varbeta	reject
+battery	MAF 0	reject
+battery	MAF 1	reject
+battery	MAF as text	reject
+battery	beta as text	reject
+battery	varbeta as text	reject
+battery	type invalid	reject
+battery	type missing	reject
+battery	snp missing	reject
+battery	varbeta missing	reject
+battery	varbeta negative	reject
+battery	N missing	reject
+battery	N vector of length 3	accept nsnps=60 H4=0.999999351192
+battery	N vector of length 7 (not a divisor)	accept nsnps=60 H4=0.999999346723
+battery	N vector of the length of the data	accept nsnps=60 H4=0.99999934482
+battery	sdY vector of length 2	accept nsnps=60 H4=0.999998784689
+battery	sdY given	accept nsnps=60 H4=0.999999348353
+battery	type cc, s missing	accept nsnps=60 H4=0.99999916556
+battery	type cc, s 1.5	reject
+battery	type cc, s vector	reject
+battery	dataset is a vector	reject
+battery	extra element	accept nsnps=60 H4=0.999999348353
+battery_d1	varbeta scalar	reject
+battery_d1	snp as factor	reject
+battery_d1	valid input	accept nsnps=60 H4=0.999999348353
+shape	several rows	class=list;names=summary,results,priors;null_summary=FALSE;summary=data.table,data.frame;results=data.table,data.frame;nrow=9;cols=nsnps,hit1,hit2,PP.H0.abf,PP.H1.abf,PP.H2.abf,PP.H3.abf,PP.H4.abf,idx1,idx2
+sensitivity	several rows row 1	ok
+sensitivity	several rows row 2	ok
+sensitivity	several rows row 3	ok
+sensitivity	several rows row 4	ok
+sensitivity	several rows row 5	ok
+sensitivity	several rows row 6	ok
+sensitivity	several rows row 7	ok
+sensitivity	several rows row 8	ok
+sensitivity	several rows row 9	ok
+numbers	several rows	0.00302166816007 0.16837393247 0.0767988987554 0.167909895939 0.0941645762729 0.0437263941347 0.0765017879917 0.0437515334883 5.57487432291e-05 0.0024677822599 0.371861343183 0.460282316438 0.137131227028 0.207966668589 0.262067377371 0.0624786526038 0.0966272140263 0.000334121466425 0.0024662518144 0.137424923736 0.0626824036811 0.370884602077 0.207993645672 0.0965842197579 0.458521415893 0.262229362335 0.000334135885588 3.01480275165e-05 0.303471339439 0.375628070864 0.302857286639 0.459302101716 0.57882498239 0.374416132731 0.579108681717 4.04783659651e-06 0.992014149738 0.0188684611717 0.0246083102615 0.0212169883178 0.0305730077504 0.0187970263464 0.0280820107804 0.0182832084344 0.999271946068
+shape	one row	class=list;names=summary,results,priors;null_summary=FALSE;summary=data.table,data.frame;results=data.table,data.frame;nrow=1;cols=nsnps,hit1,hit2,PP.H0.abf,PP.H1.abf,PP.H2.abf,PP.H3.abf,PP.H4.abf,idx1,idx2
+sensitivity	one row row 1	ok
+numbers	one row	0.00302166360145 0.00246697408361 0.00246784708438 3.07967280295e-05 0.992012718503
+shape	no variant in common	class=data.table,data.frame;names=nsnps;null_summary=TRUE

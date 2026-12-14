@@ -119,6 +119,12 @@ coloc_fast sensitivity --summary pair.summary.tsv --rule 'H4 > 0.5' --out sens
 * `abf` writes `PREFIX.summary.tsv` (nsnps, the five posteriors, the priors used) and
   `PREFIX.results.tsv` (the per-variant table of `coloc.abf`); without `--out` the summary
   goes to standard output.
+* A prefix can be used again: what a run does not write, it removes. `susie` and `bf` write
+  `PREFIX.results.tsv` only when there is a pair of credible sets; when there is none (the
+  summary is `nsnps NA`), a `PREFIX.results.tsv` of an earlier run is removed. A run that stops
+  (exit status 1) removes the files it would have written, so no output of an earlier run looks
+  like the result of this one. A command line or file that is wrong (exit status 2) is
+  refused before any file is touched.
 * `bf` takes two matrices of log Bayes factors, one row per credible set and one column per
   variant (the header names them; a column `null` is allowed), as `coloc.bf_bf()` does.
   This is the step of `coloc.susie()` after the two SuSiE fits, for fits that exist already
@@ -140,9 +146,23 @@ coloc_fast sensitivity --summary pair.summary.tsv --rule 'H4 > 0.5' --out sens
 ## From R
 
 `source("r/coloc_fast.R")` gives `coloc_fast_abf(dataset1, dataset2, p1, p2, p12, exact)`,
-`coloc_fast_finemap_abf()` and `coloc_fast_bf_bf()`, which take what the functions of coloc
-take, call the program and return what they return. For single calls this is slower than
-coloc itself; it exists so that a result can be checked from R.
+`coloc_fast_finemap_abf()`, `coloc_fast_bf_bf()` and `coloc_fast_susie()`, which take what the
+functions of coloc take, call the program and return what they return; it exists so that a
+result can be checked from R (for single calls it is slower than coloc itself).
+
+* **Inputs.** The rules of `check_dataset()` that a table would lose are applied to the lists
+  before they are written, with coloc's messages: columns of unequal length (a scalar or a
+  short vector is not recycled), `snp` as a factor, `MAF`, `beta`, `varbeta`, `pvalues` that are
+  not numbers, a vector `s`. A vector `N` is recycled over the variants as coloc does. The one
+  deliberate difference: a vector `sdY`, which coloc recycles over the variants, is refused
+  (the program takes one number). The program makes the other checks.
+* **Return value.** `coloc_fast_susie()` and `coloc_fast_bf_bf()` return what `coloc.susie()` and
+  `coloc.bf_bf()` return: `summary` and `results` are `data.table`s (data frames if the
+  data.table package is not installed), so `coloc::sensitivity()` takes them; when there is no
+  pair of credible sets the value is the bare `data.table(nsnps = NA)`, so `is.null(res$summary)`
+  is TRUE as with coloc. `tests/r/` holds what coloc 5.2.3 does on these inputs, made by
+  `validation/golden/make_r_wrapper.R` in the container of the original, and `cargo test` checks
+  the wrapper against it when R is installed (coloc itself is not needed).
 
 ## Exit status, warnings, errors
 
@@ -188,6 +208,7 @@ by hand.
 | `src/tabix.rs`, `src/pread.rs`, `src/fread.rs` | reading a window of a bgzip table; numbers as `fread` reads them |
 | `src/selftest.rs` | `selftest`: cases of the key compiled into the program |
 | `r/coloc_fast.R` | the functions for R |
+| `tests/r/`, `tests/r_wrapper.rs`, `tests/stale_files.rs` | the R functions against the stored outcomes of coloc (inputs, `expected.tsv`, the script that made them: `validation/golden/make_r_wrapper.R`); files of an earlier run under the same `--out` prefix |
 | `tests/golden.rs`, `tests/fread.rs`, `tests/pvalue.rs` | the comparison with the key (the `susie_*` cases need `SUSIE_FAST=/path/susie_fast` or susie_fast on the PATH, and are listed as not run without it); `fread` parsing; a p-value stored as 0 |
 | `validation/golden/` | the scripts that make the key |
 | `validation/public/` | the public campaign: download, the pipeline in R, the comparisons |

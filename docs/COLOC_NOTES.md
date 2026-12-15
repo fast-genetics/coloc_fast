@@ -3,12 +3,28 @@
 What was learned about the original while porting it: its errors, and its behaviour that looks
 odd and is reproduced. Everything here refers to the source of coloc 5.2.3 as on CRAN
 (`coloc_5.2.3.tar.gz`, SHA-256 `259dbd9613d809aa60ad148f6e187249642510f0dbbd15a50b25588d9a426150`),
-run in R 4.3.3. `--exact` reproduces all of it. The organisation does not file reports with
-the original's maintainers; this page is the report.
+run in R 4.3.3. `--exact` reproduces all of it.
+
+## What is reported to coloc's maintainers
+
+Each error below has a line **Upstream:** that says whether it is reported as an issue in
+coloc's repository, by the organisation's rule (`port-tool`, step 7, "Reporting an error to
+the original"): an error is reported when it gives a wrong number or selection without a stop
+or a telling warning on input reachable through documented options, or when a documented
+feature cannot run at all.
+
+Checked on 14 December 2026: the head of coloc's default branch is commit `27776b1`
+(16 October 2026), version 6.0.3; the release on CRAN is 5.2.3 (3 October 2023). Nothing
+here is marked `report`: the one error that would meet the rule is reported already.
 
 ## Errors
 
 ### 1. `sensitivity()`: the grid of p12 ends at `min(p1, p1)`, and can stop the function
+
+**Upstream:** not reported: already reported by others:
+<https://github.com/chr1swallace/coloc/issues/53> (the stop, open since 2021) and
+<https://github.com/chr1swallace/coloc/pull/80> (`min(p1, p2)`, open since 2022, not merged).
+The line is unchanged on the default branch (`R/sensitivity.R` line 133 at `27776b1`).
 
 `R/sensitivity.R`:
 
@@ -42,6 +58,9 @@ numbers themselves. Switch in the code: `as_original` of `sens::sensitivity`.
 
 ### 2. A prior per variant does not give five probabilities
 
+**Upstream:** not reported: not a documented use. The help page of `coloc.bf_bf()` describes
+each prior as one probability; a vector is outside the documented options.
+
 `coloc.bf_bf()` accepts vectors for `p1`, `p2` and `p12`, but `combine.abf()`, which it
 calls, is written for single numbers: `log(p1) + logsum(l1)` becomes a vector, and the
 result has one "probability" per variant and hypothesis (columns `PP.H5.abf`, `PP.H6.abf`
@@ -50,6 +69,9 @@ There is no defined result to reproduce. coloc_fast takes single numbers for the
 both modes; the nine calls of the bundled key with vector priors are listed as not ported.
 
 ### 3. `finemap.bf()`: a removal of duplicates that never runs, and a variable that does not exist
+
+**Upstream:** not reported: the first changes no result, and the second is a stop on input
+without a single finite Bayes factor.
 
 ```r
 hits=results$hit1
@@ -62,6 +84,9 @@ it, and stops with `object 'pp.abf' not found`. Both are reproduced in both mode
 first changes nothing, the second is a stop on input without any finite Bayes factor.
 
 ### 4. `runsusie()`: a fit that does not converge is repeated without an end
+
+**Upstream:** not reported: behaviour the original documents (`repeat_until_convergence`,
+default `TRUE`: "keep running until susie_rss() indicates convergence").
 
 `R/susie.R`:
 

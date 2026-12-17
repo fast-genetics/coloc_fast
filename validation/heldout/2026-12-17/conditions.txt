@@ -1,0 +1,16 @@
+Linux x86-64, Ubuntu 24.04, glibc 2.39, R 4.3.3, reference BLAS/LAPACK 3.12.0,
+coloc 5.2.3 and susieR 0.14.2 per container/original/coloc_original.def.
+Use C.UTF-8, OMP_NUM_THREADS=1 and data.table with one thread. Read tables
+with fread, scalar options as R numbers. Use tabix and bgzip from Ubuntu.
+Use the published susie_fast 2.2.3. Run both modes with --out CASE
+(batch uses --out CASE.tsv), chaining the summary produced in each mode.
+Compare returned columns by name, rows in order and numerical fields as binary64
+including signed zero. Keep NA distinct from NaN. Compare text literally.
+Match exits and the ordered Warning: and Error: text including continuation lines,
+excluding R startup, progress, console prints, messages and timing. Record extra
+diagnostics separately. A malformed file may be refused with status 2. Keep
+such differences. Batch has no R driver in coloc. Compare the matched pair's
+identifiers, counts, posteriors, priors and warning information and check empty
+selection. Retain the R variant table for checking the optional batch digest
+once its encoding and matching conventions can be read. No tolerance.
+

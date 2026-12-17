@@ -15,6 +15,15 @@ use std::collections::{HashMap, HashSet};
 use std::fs::File;
 use std::io::{BufRead, BufReader, Write};
 
+const HEADER: [&str; 18] = ["region_id", "tissue", "gene", "status", "n1", "n2", "nsnps", "H0", "H1", "H2", "H3", "H4", "PP.H4", "priors", "n_warnings", "warnings_md5", "results_md5", "message"];
+
+/// Keep the numeric and digest fields missing when a pair fails, as in the R pipeline.
+fn pair_error(row: &mut Vec<String>, message: &str) {
+    row.push("error".into());
+    row.resize(HEADER.len() - 1, "NA".into());
+    row.push(message.replace('\n', "\\n"));
+}
+
 pub struct Options {
     pub digest: bool,
     pub threads: usize,
@@ -112,7 +121,7 @@ pub fn run(loci_path: &str, datasets_path: &str, out_path: &str, first: usize, l
     for p in sumstats[first.saturating_sub(1).min(last)..last].iter().chain(path.iter()) { if !tables.contains_key(p) { tables.insert(p.clone(), Table::open(p)?); } }
     let tables = &tables;
     let mut out = std::io::BufWriter::new(File::create(out_path).map_err(|e| format!("cannot write {out_path}: {e}"))?);
-    writeln!(out, "{}", ["region_id", "tissue", "gene", "status", "n1", "n2", "nsnps", "H0", "H1", "H2", "H3", "H4", "PP.H4", "priors", "n_warnings", "warnings_md5", "results_md5", "message"].join("\t")).map_err(|e| e.to_string())?;
+    writeln!(out, "{}", HEADER.join("\t")).map_err(|e| e.to_string())?;
     let prof = std::env::var("COLOC_FAST_PROFILE").is_ok();
     crate::tabix::PROFILE.store(prof, std::sync::atomic::Ordering::Relaxed);
     // one locus: its rows of output, the number of pairs, whether the GWAS has statistics there, and the seconds per phase
@@ -241,7 +250,7 @@ pub fn run(loci_path: &str, datasets_path: &str, out_path: &str, first: usize, l
                     lap(5, &mut t);
                     let mut f = vec![rid[li].clone(), tissue[si].clone(), gene.clone()];
                     match result {
-                        Err(e) => f.extend(["error".to_string(), e.replace('\n', "\\n")]),
+                        Err(e) => pair_error(&mut f, &e),
                         Ok((s, pr)) => {
                             f.extend(["ok".to_string(), keep.len().to_string(), rows.len().to_string(), format!("{}", s[0] as u64)]);
                             f.extend(s[1..].iter().map(|&v| hex(v)));
@@ -318,7 +327,7 @@ pub fn run(loci_path: &str, datasets_path: &str, out_path: &str, first: usize, l
                 })();
                 lap(5, &mut t);
                 match result {
-                    Err(e) => { let mut f = head; f.extend(["error".to_string(), e.replace('\n', "\\n")]); wr(out, &f)?; }
+                    Err(e) => { let mut f = head; pair_error(&mut f, &e); wr(out, &f)?; }
                     Ok((s, pr, digest)) => {
                         let mut f = head;
                         f.extend(["ok".to_string(), gsnp.len().to_string(), rows.len().to_string(), format!("{}", s[0] as u64)]);

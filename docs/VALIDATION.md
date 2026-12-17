@@ -1,9 +1,8 @@
 # Validation of coloc_fast
 
-The claim: in exact mode (`--exact`) coloc_fast returns what coloc 5.2.3 returns in R, with
-every bit of every number, the same warnings and the same errors. This page says what was
-compared, on what, with which result, and how to repeat it. Everything here was run on
-public or synthetic data.
+We compare exact mode (`--exact`) with coloc 5.2.3 in R on public and synthetic data.
+The table below records the bundled function tests and the original public campaign.
+The comparisons apply to the inputs, fields and platforms described here.
 
 ## Results
 
@@ -14,12 +13,12 @@ public or synthetic data.
 | Bundled answer key: `sensitivity` | 20 calls | 20 | **0** |
 | Bundled answer key: `coloc.susie`, the two SuSiE fits by susie_fast 2.2.0 | 41 calls | 41 | **0** |
 | Public campaign: 800 GWAS loci against every gene of three tissues, summary of `coloc.abf` | 72,825 pairs | 72,825 | **0** |
-| The same pairs, the whole table `coloc.abf` returns (by its MD5) and every warning | 72,825 pairs | 72,825 | **0** |
+| The same pairs, MD5 digests of the per-variant tables and warnings | 72,825 pairs | 72,825 | **0** |
 | The hard case: the MHC in 24 windows | 5,570 pairs | 5,570 | **0** |
 | `coloc.susie` on public data with LD from 1000 Genomes: the summary, the per-variant posteriors (266,273) and the warnings | 182 pairs (398 pairs of credible sets) | 182 | **0** |
 
-Of the 525 calls of the bundled key, 61 stop with an error in the original; coloc_fast stops
-with the same message. Nine more calls of the key give a prior per
+Of the 525 calls of the bundled key, 61 stop with an error in the original. The Rust
+functions return the same messages. Nine more calls of the key give a prior per
 variant to `coloc.bf_bf`, which coloc 5.2.3 does not turn into five probabilities
 ([COLOC_NOTES.md](COLOC_NOTES.md), point 2); they are not ported and not counted.
 
@@ -48,22 +47,31 @@ apptainer build coloc_original.sif container/original/coloc_original.def
 **The original against itself.** `coloc.abf` has no random numbers and no threads. What its
 result depends on besides its input is the session: the collation of the locale, which
 decides the order of the rows that `merge()` returns, and the functions `exp`, `log` and
-`pnorm` of the C library and of R. The reference is therefore "R 4.3.3 in a UTF-8 locale on
-Linux x86-64 with glibc 2.28 or newer", and the exact mode is identical to it. The two runs
+`pnorm` of the C library and of R. The reference uses the versions and locale above. The two runs
 of the public campaign with the original (one with digests, one timed, hours apart) gave the
 same 72,825 summaries.
 
 ## What is compared
 
-For a call of a function, everything it returns: every element of the list or data frame,
-every number written with all its bits in C99 hexadecimal, the warnings in their order, and
-the message if it stops. A comparison is a comparison of text; the first differing line is
-reported with its position (`tests/golden.rs`, through the harness of fast_core).
+**Bundled functions.** `tests/golden.rs` calls the Rust functions directly. The
+fast_core test harness compares each returned list or data frame with the saved R
+answer, including hexadecimal doubles, ordered warnings and any error message. It
+reports the first differing line. These checks exercise the functions separately from
+the command-line readers and writers.
 
-For a pair of the public campaign: the status, the number of joined variants, the five
-posterior probabilities and the three priors with all their bits, the number of warnings,
-and, in the run with digests, the MD5 of the warnings and of the whole per-variant table
-(`validation/public/compare.py`).
+**Command line.** `abf` includes the three scalar priors in its summary. The `bf`,
+`finemap-bf` and `susie` commands write the summary and any per-variant results
+with `--out`. Their summaries omit the separate `priors` element of the R object.
+Record the supplied values or defaults alongside the output. In
+[`r/coloc_fast.R`](../r/coloc_fast.R), the wrappers for `bf` and `susie` reconstruct
+the scalar priors from their arguments when a results table exists.
+
+**Public batch campaign.** `validation/public/compare.py` checks each locus, tissue and
+gene for matching status and, on error, the message. For successful pairs it compares
+the number of joined variants, all bits of the five posterior probabilities and three
+priors, and the warning count. Use `--require-digests` to require an MD5 for the whole
+per-variant table and, if there are warnings, their MD5. Both inputs must supply these
+digests. Runs without digests check the summaries and warning counts only.
 
 ## Platforms
 
@@ -71,11 +79,9 @@ Linux x86-64 is the reference platform, and everything above was run there. A re
 the binary for it and an Apptainer image; on Linux arm64, macOS on Apple silicon and Windows
 x86-64 coloc_fast is built from source. What is known about those platforms:
 
-* coloc_fast takes nothing from the machine: the sums are R's long-double sums in integer
-  arithmetic, `exp`, `log` and `pow` are fast_core's copies of glibc's, and the order of
-  names is fast_core's table. fast_core tests its routines on all four platforms before each
-  of its releases. Rules per column are therefore not needed: the claim is that every
-  reported number is identical on all four platforms, with no tolerance.
+* The sums use integer arithmetic to reproduce R's long-double sums. fast_core supplies
+  the maths functions and collation table. The bundled comparisons use no numerical
+  tolerance. The native results below apply only to the versions and cases tested.
 * The only code of coloc_fast's own that depends on the platform is reading a file at an
   offset (`src/pread.rs`: `read_at` on Unix, `seek_read` on Windows). It has no vector or
   assembly code, so there is no portable path to test beside it.
@@ -87,23 +93,21 @@ x86-64 coloc_fast is built from source. What is known about those platforms:
   which those workflows did not have. What `susie` adds on top of susie_fast's fits is
   `coloc.bf_bf`, whose cases (`bf_*`) were run on all four platforms. The platform statement
   of susie_fast itself is in [its README](https://github.com/fast-genetics/susie_fast#install).
-* **Since version 0.1.2 nothing is run on those platforms.** No workflow of this repository
-  runs on them any more (fast-genetics/skills, issue 26). The source of 0.1.2 is that of
-  0.1.1, so what was run for 0.1.1 holds for 0.1.2. For a later change to the source the
-  other targets can only be compile-checked from Linux x86-64, with
+* **Since v0.1.2 the repository's workflows run on Linux x86-64 only.** For the
+  other targets, check compilation from Linux x86-64 with
   `cargo check --release --tests --target aarch64-unknown-linux-gnu` (and
   `aarch64-apple-darwin`, `x86_64-pc-windows-msvc`), which [AGENTS.md](../AGENTS.md) asks for
   before a change is pushed. That finds code that does not compile there and is weaker than
   running the tests there: it says nothing about the numbers. So no version after 0.1.1 is
   called tested on all platforms.
 * `selftest` (nine calls and the order of 6,107 names, every bit) and `cargo test --release`
-  (the whole key) check a build on the machine where it is made.
+  (all 525 calls with `susie_fast` available) check a build on the machine where it is made.
 
 ## The bundled answer key
 
 `tests/golden`, made by [`validation/golden/make_golden.R`](../validation/golden/make_golden.R)
-inside the container of the original; `cargo test` compares all of it without R installed.
-Synthetic data only.
+inside the container of the original, contains only synthetic inputs. The bundled function
+tests read the saved answers without needing R. Separate R wrapper tests require `Rscript`.
 
 | Group | Cases | What they cover |
 |---|---:|---|
@@ -115,9 +119,9 @@ Synthetic data only.
 | `susie_*` | 11 | `coloc.susie` on two traits with their LD matrix (120 to 400 variants, 300 or 400 people): a shared signal, distinct signals, two and three signals, no signal in one or in both traits, strong signals, and long blocks of near-perfect LD, whose credible sets have more than 100 variants so that susieR computes their purity on a random sample (two seeds); priors, trimming, `cc`, `sdY`, the second table in another order; `maxit` and `repeat_until_convergence` with a first fit too short to converge. These cases need the susie_fast program (`SUSIE_FAST=/path/susie_fast cargo test --release`; releases of susie_fast hold a binary); without it the test lists them as not run, which is what the CI of this repository does, as its jobs do not provide susie_fast |
 | `collate` | 1 | R's own `order()` of 6,107 names, of pairs of name and position as `merge()` keys them, and `as.character()` of awkward numbers |
 
-The inputs have six significant digits, and `validation/golden/check_inputs.py` verifies
-that the text of every input file reads back to exactly the numbers the original ran on
-(263,316 numbers).
+For each column with a stored `expected/input.*.txt` reference,
+`python3 validation/golden/check_inputs.py tests/golden` checks that Python reads
+the same doubles from the text as R used. All 771,116 values matched.
 
 ## The public campaign
 
@@ -193,9 +197,84 @@ so the last digits move further than in `coloc.abf`: on the 182 public pairs, 41
 posterior that differs, by at most 1.4e-9, and none has another credible set, hit or number
 of rows.
 
-There is no discrete result in `coloc.abf` that a last digit could change: no selection, no
-threshold. The bound of the first change is the size of the change of the input, 1 part in
-2^53 per number, carried through sums of a few thousand terms.
+These maxima describe the tested pairs. If a downstream analysis uses a threshold near
+a reported posterior, use `--exact` to reproduce the reference calculation.
+
+## Held-out review
+
+On 17 December 2026 a fast-genetics maintainer directed a fresh GPT-6
+session in Codex to review the published Linux x86-64 version 0.1.3
+(`041fbd8`). The port history credits Claude Opus 5.5 in Claude Code.
+Separate agents implemented fixes after the first verdict. The reviewer
+checked the patches and replayed both modes.
+
+[The locked manifest](../validation/heldout/2026-12-17/manifest) has SHA-256
+`546b853fc385eaef1a6f344614b5f3cfef50f5177edb4cbb135e0f11d5447a0c`.
+It was [posted before execution](https://github.com/fast-genetics/skills/issues/111#issuecomment-7812682833).
+The [first result](https://github.com/fast-genetics/skills/issues/111#issuecomment-7812737755)
+stands. See the [scripts and replay instructions](../validation/heldout/2026-12-17/)
+for input generation, commands, reference conditions, per-call hashes and
+first differences. No input TSV matched a bundled golden input by SHA-256,
+so no complete call was already in that key.
+
+The set includes public triglyceride, HDL and coronary disease estimates,
+two simulated traits, randomized priors, reordered variants, allele swaps,
+missing and extreme values, truncated input, and chained sensitivity calls.
+The reference used the original recipe in Docker, with data.table 1.14.10.
+Seven repeated calls gave identical files. A changed byte in a copy of the
+first simulated summary failed at row 1, nsnps.
+
+| Command | Calls | Exact matches in 0.1.3 | Exact matches after fixes |
+|---|---:|---:|---:|
+| abf | 1,091 | 1,090 | 1,090 |
+| finemap | 281 | 279 | 281 |
+| bf | 320 | 318 | 320 |
+| finemap-bf | 160 | 158 | 160 |
+| sensitivity | 40 | 37 | 40 |
+| susie | 150 | 150 | 150 |
+| batch | 6 | 6 | 6 |
+| **Total** | **2,048** | **2,038** | **2,047** |
+
+These counts cover CLI fields, row order, binary64 values, exits and
+ordered warnings and errors. The batch checks include matched pairs, priors,
+counts and the requested digests. The R list also has a priors element on
+624 calls where the bf, finemap-bf or susie CLI writes only the summary and
+results tables. Counting these as missing gives 1,418 full matches before
+and 1,423 after fixes. Four of the 624 also had numerical differences.
+Those priors are the scalar inputs or their defaults. No output columns
+were added for them.
+
+* `twoBF88`, `twoBF236`, `singlebf351` and `singlebf381` differed in
+  per-variant posterior bits. Their summaries matched. The exact matrix
+  reader now uses fread rounding. The shared reader also rounds the reciprocal
+  power of ten before multiplication, as in the pinned fread. With beta
+  10.927454 and variance 1, the ABF z score also differed by one bit.
+  The neighbouring 10.927455 matched. The reader still uses nearest-double
+  conversion outside its implemented decimal scaling range of ±27.
+* `grid30`, `grid62` and `grid94` stopped for both programs. When both the
+  prior and the grid were invalid the CLI reported the grid first. It now
+  reports the original prior error first.
+* `tail0` (1e-420) now reproduces fread's character-column error in exact
+  mode. Default mode reads zero and rejects it. `tail5` (2.1) now emits
+  the missing NaN warning in both modes.
+* `cut` remains different. R's fread warns, drops the truncated last row
+  and proceeds. The CLI rejects the malformed file with status 2 as documented.
+  The case stays in the denominator.
+
+Default matched unmodified R on 1,976 calls before and 1,977 after fixes.
+The only changed default output in the set was the warning on `tail5`.
+Exact and default differed on 68 calls before and 70 after fixes. A separate
+R calculation with nearest-double parsing, first-table order and corrected
+grid bounds accounted for the default results apart from the refusal of
+`cut` and the original missing warning. This calculation never supplied
+the frozen answers.
+
+Two additional checks exposed problems outside the 2,048 calls. A failed
+batch pair wrote its message into n1. It now has a complete row with the
+message in its named column, and the next pair still runs. The public
+comparisons accepted a missing digest, duplicate pairs or a changed SuSiE
+summary without a failing exit. The validators now reject those cases.
+Run `python3 validation/public/test_comparisons.py` for the negative controls.
 
 ## Running it
 
@@ -204,6 +283,8 @@ The bundled key, without R:
 ```bash
 SUSIE_FAST=/path/to/susie_fast cargo test --release      # 525 calls against the stored results of the original (484 without susie_fast)
 target/release/coloc_fast selftest
+python3 validation/golden/check_inputs.py tests/golden
+python3 validation/public/test_comparisons.py
 ```
 
 The public campaign needs the container of the original (or R 4.3.3 with coloc 5.2.3 and
@@ -214,14 +295,14 @@ and writes the two lists):
 # loci.tsv: region_id chr start end sumstats      datasets.tsv: tissue path
 apptainer exec coloc_original.sif Rscript validation/public/stock_pipeline.R loci.tsv datasets.tsv stock.tsv 1 800 digest
 coloc_fast batch --loci loci.tsv --datasets datasets.tsv --out fast.tsv --exact --digest
-python3 validation/public/compare.py stock.tsv fast.tsv
+python3 validation/public/compare.py stock.tsv fast.tsv --require-digests
 coloc_fast batch --loci loci.tsv --datasets datasets.tsv --out default.tsv
 coloc_fast batch --loci loci.tsv --datasets datasets.tsv --out exact.tsv --exact
 python3 validation/public/compare_modes.py exact.tsv default.tsv
 # coloc.susie: needs the LD panel as PLINK files per chromosome, susie_fast and numpy
 python3 validation/public/susie_prep.py exact.tsv loci.tsv datasets.tsv 'panel_chr{chr}' susie_fast in 240 1000
 apptainer exec coloc_original.sif Rscript validation/public/susie_pipeline.R in r
-validation/public/susie_fast_run.sh coloc_fast susie_fast in fast --exact
+bash validation/public/susie_fast_run.sh coloc_fast susie_fast in fast --exact
 python3 validation/public/susie_compare.py in/pairs.tsv r fast
 ```
 

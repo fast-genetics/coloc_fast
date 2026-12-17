@@ -123,8 +123,9 @@ pub fn sensitivity(summary: &[f64], priors: &[f64], rule: &str, npoints: usize, 
     let top = if as_original || p1 < p2 { p1 } else { p2 };
     let mut testp12: Vec<f64> = seq_len_out(log10(p1 * p2), log10(top), npoints).iter().map(|&e| r_pow(10.0, e)).collect();
     if !as_original && npoints > 0 { testp12[0] = p1 * p2; if npoints > 1 { testp12[npoints - 1] = top; } }
-    let pr1 = prior_snp2hyp(summary[0], &testp12, p1, p2).ok_or("non-numeric matrix extent")?;
+    // In prior.adjust, matrix() checks its data (the original prior) before the grid dimensions.
     let pr0 = prior_snp2hyp(summary[0], &[p12], p1, p2).ok_or("'data' must be of a vector type, was 'NULL'")?;
+    let pr1 = prior_snp2hyp(summary[0], &testp12, p1, p2).ok_or("non-numeric matrix extent")?;
     let n = testp12.len();
     let mut newpp = Matrix::zeros(n, 5);
     for h in 0..5 { for i in 0..n { newpp.data[h * n + i] = pp[h] * pr1.data[h * n + i] / pr0.data[h]; } }

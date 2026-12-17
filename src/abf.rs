@@ -224,6 +224,7 @@ pub fn process_dataset(d: &Dataset, suffix: &str, w: &mut Vec<String>) -> Result
             (0..n).map(|i| 1.0 / (2.0 * nn(i) * f[i] * (1.0 - f[i]) * s * (1.0 - s))).collect()
         };
         let z: Vec<f64> = p.iter().map(|&p| qnorm(0.5 * p, 0.0, 1.0, false, false)).collect();
+        if z.iter().any(|v| v.is_nan()) { w.push("NaNs produced".into()); }
         let (r, l) = abf(&z, &v, if quant { 0.15 } else { 0.2 });
         df.push(name("pvalues"), d.get("pvalues").unwrap().clone()); df.push(name("MAF"), d.get("MAF").unwrap().clone());
         df.push(name("N"), recycle(d.get("N").unwrap(), n));

@@ -43,6 +43,13 @@ pub fn read_dataset(path: &str, a: &Args, k: &str, exact: bool) -> Result<Datase
         if !(NUMERIC.contains(&name.as_str()) || name == "snp") { continue; }
         let na = |s: &String| s == "NA" || s.is_empty();
         let v = if name == "snp" { Value::Str(col.iter().map(|s| if s == "NA" { None } else { Some(s.clone()) }).collect(), None) }
+            else if exact && name == "pvalues" {
+                let numbers: Option<Vec<_>> = col.iter().map(|s| if na(s) { Some(fast_base::NA_REAL) } else { crate::fread::parse_fread_field(s) }).collect();
+                match numbers {
+                    Some(x) => Value::dbl(x),
+                    None => Value::Str(col.iter().map(|s| if na(s) { None } else { Some(s.clone()) }).collect(), None),
+                }
+            }
             else if (name == "position" || name == "N") && col.iter().all(|s| na(s) || s.parse::<i32>().is_ok()) { Value::Int(col.iter().map(|s| s.parse::<i32>().ok()).collect(), None) }
             else { Value::dbl(col.iter().map(|s| if na(s) { fast_base::NA_REAL } else { parse(s) }).collect()) };
         d.set(name, v);
@@ -55,8 +62,12 @@ pub fn read_dataset(path: &str, a: &Args, k: &str, exact: bool) -> Result<Datase
 }
 /// A matrix of log Bayes factors from its table: the header names the variants (and "null"), each row is a credible set.
 pub fn read_bf(path: &str) -> Result<Bf, String> {
+    read_bf_mode(path, false)
+}
+fn read_bf_mode(path: &str, exact: bool) -> Result<Bf, String> {
+    let parse: fn(&str) -> f64 = if exact { parse_fread } else { parse_exact };
     let t = fast_base::Table::read(std::path::Path::new(path))?;
-    let rows = (0..t.nrow()).map(|i| t.cols.iter().map(|c| parse_exact(&c[i])).collect()).collect();
+    let rows = (0..t.nrow()).map(|i| t.cols.iter().map(|c| parse(&c[i])).collect()).collect();
     Ok(Bf { names: t.names.clone(), rows })
 }
 fn cell(v: &Value, i: usize) -> String {
@@ -136,7 +147,7 @@ pub fn run(cmd: &str, a: &Args) -> Result<i32, String> {
         }
         "bf" => {
             a.check(&["--bf1", "--bf2", "--p1", "--p2", "--p12", "--overlap-min", "--out"], &["--exact", "--no-trim"])?;
-            let v = coloc_bf_bf(&read_bf(a.need("--bf1")?)?, &read_bf(a.need("--bf2")?)?, p("--p1", 1e-4)?, p("--p2", 1e-4)?, p("--p12", 5e-6)?, p("--overlap-min", 0.5)?, !a.flag("--no-trim"), &mut w);
+            let v = coloc_bf_bf(&read_bf_mode(a.need("--bf1")?, exact)?, &read_bf_mode(a.need("--bf2")?, exact)?, p("--p1", 1e-4)?, p("--p2", 1e-4)?, p("--p12", 5e-6)?, p("--overlap-min", 0.5)?, !a.flag("--no-trim"), &mut w);
             Ok(finish(w, v, a.get("--out"), "bf"))
         }
         "susie" => {
@@ -159,7 +170,7 @@ pub fn run(cmd: &str, a: &Args) -> Result<i32, String> {
         }
         "finemap-bf" => {
             a.check(&["--bf", "--p1", "--out"], &["--exact"])?;
-            let v = finemap_bf(&read_bf(a.need("--bf")?)?, p("--p1", 1e-4)?);
+            let v = finemap_bf(&read_bf_mode(a.need("--bf")?, exact)?, p("--p1", 1e-4)?);
             Ok(finish(w, v, a.get("--out"), "finemap-bf"))
         }
         "sensitivity" => {

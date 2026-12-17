@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Part of coloc_fast (https://github.com/fast-genetics/coloc_fast), taken from susie_fast. See LICENSE and THIRD_PARTY.md.
 //! Decimal text to a double as data.table::fread does it, which is not always the nearest
-//! double: up to 18 significant digits go into a 64-bit integer, then ONE long-double division
-//! (or multiplication) by a power of ten, rounded to double. The exact mode reads numbers this
+//! double: up to 18 significant digits go into a 64-bit integer, then a long-double multiplication
+//! by a rounded power of ten, rounded again to double. The exact mode reads numbers this
 //! way because the R pipeline it reproduces reads its tables with fread.
 use fast_base::f80::F80;
 
@@ -16,16 +16,18 @@ fn pow10(k: usize) -> F80 {
 }
 pub fn scale_pow10(acc: u64, k: i32) -> f64 {
     let p = pow10(k.unsigned_abs() as usize);
-    (if k > 0 { from_u64(acc).div(p) } else { from_u64(acc).mul(p) }).to_f64()
+    // data.table 1.14.10, fread.c: r *= pow10lookup[e]. For negative
+    // exponents the reciprocal is rounded before the multiplication.
+    let factor = if k > 0 { F80::from_f64(1.0).div(p) } else { p };
+    from_u64(acc).mul(factor).to_f64()
 }
 
 /// `scale_pow10` in double arithmetic when that is certain to give the same double. The long
-/// double result is the exact quotient (or product) rounded to 64 bits and then to 53; the
-/// two roundings together differ from one rounding to 53 bits only when the exact value is
-/// within 2^-11 of a unit in the last place from the middle between two doubles. The
-/// remainder of the double operation, which a fused multiply-add gives exactly, says how far
-/// the exact value is from the double; unless that is close to half a unit, the double is the
-/// answer. Otherwise None, and the long-double route decides.
+/// double path rounds the scale factor and product to 64 significant bits.
+/// Their combined error is less than 2^-10 of a double ULP for normal
+/// results. The residual of the double operation (from a fused multiply-add)
+/// is used only to exclude values near the midpoint between two doubles.
+/// Within 1/256 ULP of a midpoint, use the long-double path.
 pub fn quick(acc: u64, k: i32) -> Option<f64> {
     const P: [f64; 23] = [1e0, 1e1, 1e2, 1e3, 1e4, 1e5, 1e6, 1e7, 1e8, 1e9, 1e10, 1e11, 1e12, 1e13, 1e14, 1e15, 1e16, 1e17, 1e18, 1e19, 1e20, 1e21, 1e22];
     let a = k.unsigned_abs() as usize;
@@ -49,6 +51,12 @@ pub fn quick(acc: u64, k: i32) -> Option<f64> {
 
 /// What fread makes of a numeric field. NaN for "NA", an empty field and anything not a number.
 pub fn parse_fread(s: &str) -> f64 {
+    parse_fread_field(s).unwrap_or_else(|| parse_exact(s))
+}
+/// fread switches the whole column to character when the power of ten
+/// applied to its integer significand falls outside the table of powers.
+/// Keep that case separate from a numeric field that rounds to zero.
+pub(crate) fn parse_fread_field(s: &str) -> Option<f64> {
     let b = s.as_bytes();
     let mut i = 0;
     let neg = if i < b.len() && (b[i] == b'-' || b[i] == b'+') { i += 1; b[i - 1] == b'-' } else { false };
@@ -65,18 +73,19 @@ pub fn parse_fread(s: &str) -> f64 {
         while i < b.len() && b[i].is_ascii_digit() { i += 1; }
     }
     if !any {
-        return match s[start..].to_ascii_lowercase().as_str() {
+        return Some(match s[start..].to_ascii_lowercase().as_str() {
             "inf" | "infinity" => if neg { f64::NEG_INFINITY } else { f64::INFINITY },
             _ => f64::NAN,
-        };
+        });
     }
     if i < b.len() && (b[i] == b'e' || b[i] == b'E') {
-        match s[i + 1..].parse::<i32>() { Ok(x) => { e += x; i = b.len(); } Err(_) => return f64::NAN }
+        match s[i + 1..].parse::<i32>() { Ok(x) => { e = e.saturating_add(x); i = b.len(); } Err(_) => return Some(f64::NAN) }
     }
-    if i != b.len() { return f64::NAN; }
-    if e.abs() > 27 { return s.parse::<f64>().unwrap_or(f64::NAN); }
+    if i != b.len() { return Some(f64::NAN); }
+    if !(-350..=350).contains(&e) { return None; }
+    if e.abs() > 27 { return Some(parse_exact(s)); }
     let r = match quick(acc, -e) { Some(r) => r, None => scale_pow10(acc, -e) };
-    if neg { -r } else { r }
+    Some(if neg { -r } else { r })
 }
 /// The double nearest to the decimal text. NaN for "NA", an empty field and anything not a number.
 pub fn parse_exact(s: &str) -> f64 {

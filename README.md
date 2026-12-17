@@ -1,6 +1,6 @@
 <h1 align="center">coloc_fast</h1>
 
-<p align="center"><b>Colocalisation of two traits from summary statistics, for many pairs at once.<br>The numbers of the R package <code>coloc</code>, bit for bit, at 16× less CPU time.</b></p>
+<p align="center"><b>Colocalisation of two traits from summary statistics, for many pairs at once.<br>On 72,825 public pairs, <code>batch --exact</code> matched the R pipeline bit for bit and used about 1/16 of its CPU time.</b></p>
 
 <p align="center">
   <a href="https://github.com/fast-genetics/coloc_fast/releases/latest"><img alt="release" src="https://img.shields.io/github/v/release/fast-genetics/coloc_fast?color=2a78d6"></a>
@@ -11,13 +11,13 @@
 
 | 16× | 0 of 72,825 | 1 file |
 |:---:|:---:|:---:|
-| less CPU time for a whole run, from the tables to the posteriors | pairs differ from coloc 5.2.3 | no dependencies; a Linux x86-64 binary, other systems from source |
+| less CPU time for a whole run, from the tables to the posteriors | pairs differed from coloc 5.2.3 in exact mode | Linux x86-64 binary for batch runs, other systems from source |
 
 coloc_fast is a rewrite in Rust of the colocalisation tests of coloc (`coloc.abf`,
 `coloc.bf_bf` and what goes with them), together with the work around them: reading the
 GWAS and QTL tables, matching their variants, and running every gene against every locus.
-It does not change the method. It repeats coloc's arithmetic step for step, so the output
-is the same.
+Use `--exact` to reproduce the arithmetic of coloc 5.2.3. The default mode changes how
+numbers are read, the order of the joined variants and the sensitivity grid.
 
 For one pair, or a few hundred already in an R session, use coloc: a single call takes
 milliseconds and coloc_fast is not faster there. This tool is for the pairs that sit in
@@ -39,27 +39,26 @@ curl -L -o coloc_fast https://github.com/fast-genetics/coloc_fast/releases/lates
 chmod +x coloc_fast && ./coloc_fast selftest
 ```
 
-One file, nothing else to install: Linux on Intel or AMD, glibc 2.17 or newer, the reference
-platform, where results are identical to coloc 5.2.3 in R. On other systems build it from
-source, which needs a Rust toolchain and a minute:
+The release binary runs on Linux x86-64 with glibc 2.17 or newer. This is the reference
+platform. On the systems below, build from source with a Rust toolchain.
 
 ```bash
 git clone https://github.com/fast-genetics/coloc_fast && cd coloc_fast
 cargo build --release && target/release/coloc_fast selftest
 ```
 
-| System | Results |
+| System | Last native checks in this repository |
 |---|---|
-| Linux, arm64 | identical to the reference |
-| macOS on Apple silicon | identical to the reference |
-| Windows, x86-64 | identical to the reference |
+| Linux, arm64 | v0.1.1, 484 calls and `selftest` passed |
+| macOS on Apple silicon | v0.1.1, 484 calls and `selftest` passed |
+| Windows, x86-64 | v0.1.1, 484 calls and `selftest` passed |
 
-`selftest` checks the build on your machine: it runs nine bundled calls and the order of
-6,107 names and compares every bit with what R returned. coloc_fast has no tolerance on any
-platform, so identity is the only check it makes. "Identical" is the bundled key and
-`selftest`, last run on a machine of each kind for version 0.1.1. No binary is released for
-these three systems and no workflow runs on them any more, so later versions are not tested
-there; [docs/VALIDATION.md](docs/VALIDATION.md#platforms) says what else is known. Containers:
+`selftest` checks nine calls and the order of 6,107 names against saved R results.
+The 484 calls above exclude the 41 SuSiE calls. Since v0.1.2, this repository's CI
+runs on Linux x86-64 only. Cross-compilation checks cannot establish numerical
+agreement on other systems. See [platform coverage](docs/VALIDATION.md#platforms).
+
+To run a container, use
 `docker run ghcr.io/fast-genetics/coloc_fast:latest` (or
 `apptainer pull docker://ghcr.io/fast-genetics/coloc_fast:latest`), or the Apptainer image
 of the release, `coloc_fast-X.Y.Z-x86_64.sif`.
@@ -79,14 +78,14 @@ coloc_fast batch --loci loci.tsv --datasets datasets.tsv --out pairs.tsv --threa
 `loci.tsv` lists the GWAS loci (`region_id chr start end sumstats`, the table in the
 harmonised format of the GWAS Catalog), `datasets.tsv` the QTL tables (`tissue path`, in the
 format of the eQTL Catalogue); all tables bgzip-compressed with a tabix index. Every gene
-with statistics in a locus gets one row in `pairs.tsv`: the number of common variants and
-the posterior probabilities of H0 to H4. One pair from two tables is
+with at least 50 variants in common with the GWAS (by default) gets one row in `pairs.tsv`
+with the number of common variants and posterior probabilities of H0 to H4. One pair from two tables is
 `coloc_fast abf --d1 a.tsv --d2 b.tsv --type1 cc --type2 quant --n2 600`; a runnable example
 is in [`examples/`](examples).
 
 By default coloc_fast runs with the corrections listed under
-[Errors of coloc that are fixed here](#errors-that-are-fixed). `--exact` gives coloc's
-results exactly, errors included, for reproducing an existing analysis.
+[Errors of coloc that are fixed here](#errors-that-are-fixed). For an existing analysis, use `--exact`
+with the [reference settings](docs/VALIDATION.md#the-original).
 
 ## Is it really the same?
 
@@ -96,17 +95,13 @@ results exactly, errors included, for reproducing an existing analysis.
 | `coloc.susie`, with the two SuSiE fits made by susie_fast | 41 calls | **0** |
 | `coloc.susie` on public data with LD from 1000 Genomes | 182 pairs | **0** |
 | 800 GWAS loci of four studies against every gene of three GTEx tissues: the summary of `coloc.abf` | 72,825 pairs | **0** |
-| The same pairs: the whole per-variant table (by its MD5) and every warning | 72,825 pairs | **0** |
+| The same pairs, MD5 digests of the per-variant tables and warnings | 72,825 pairs | **0** |
 | The MHC in 24 windows | 5,570 pairs | **0** |
 | The plain path without shortcuts, and four threads, against the fast path on one | 72,825 pairs | **0** |
 
-This is the exact mode on Linux x86-64, the reference platform, where "the same" means every
-bit of every number. coloc_fast takes nothing from the machine: the long-double sums, `exp`,
-`log` and the order of names come with it (from fast_core), and the other platforms gave the
-same bits where they were tried: the bundled key (484 of its 525 calls; the 41 of
-`coloc.susie` need susie_fast) and `selftest` were run natively on Linux arm64, macOS on
-Apple silicon and Windows x86-64 for versions 0.1.0 and 0.1.1. Later versions are not run
-there. Every row can be reproduced from public or synthetic data:
+The table summarises the bundled function tests and the original public campaign on
+Linux x86-64. They compare numbers without a tolerance. For the fields checked in each
+interface and the commands to repeat the comparisons, see
 [docs/VALIDATION.md](docs/VALIDATION.md).
 
 <a name="errors-that-are-fixed"></a>
@@ -149,7 +144,13 @@ coloc 5.2.3 does not give five probabilities. Long form: [docs/COLOC_NOTES.md](d
 | `sensitivity` | the numbers of `sensitivity()` | `--summary` (written by `abf`), `--rule`, `--npoints`, `--out` |
 | `selftest` | | |
 
-`--exact` on any of them. Not available: `coloc.signals()` and `finemap.signals()`, the
+The analysis commands accept `--exact`. With `--out`, `bf`, `finemap-bf` and `susie`
+write a summary and, when available, per-variant results. Keep the command line to
+record the scalar priors. These summaries omit the separate `priors` element of the R
+result. The R wrappers for `bf` and `susie` restore the priors from their arguments when
+a results table exists.
+
+Not available: `coloc.signals()` and `finemap.signals()`, the
 plots, a prior per variant, other column names in `batch`. A prefix of `--out` can be used again: files of an earlier run that the new run does not write are removed. From R:
 [`r/coloc_fast.R`](r/coloc_fast.R). Everything in detail: [AGENTS.md](AGENTS.md).
 
@@ -158,17 +159,21 @@ plots, a prior per variant, other column names in `batch`. A prefix of `--out` c
 <details>
 <summary><b>How it was validated</b></summary>
 
+In an [independent held-out review](docs/VALIDATION.md#held-out-review), v0.1.3
+matched R on 2,038 of 2,048 exact CLI calls and v0.1.4 matched on 2,047,
+rejecting one truncated input that R partially read.
+
 The original is coloc 5.2.3 in R 4.3.3 with the reference BLAS, pinned in a container
 ([`container/original/`](container/original)). Its output on 525 calls with synthetic data
-is stored in the repository with every bit of every number (`tests/golden`), 60 of them calls
-that stop with an error; `cargo test` compares all of it without R. On public data, a
-pipeline in R ran `coloc.abf` for 72,825 pairs of a GWAS locus and a gene (four GWAS, three
-GTEx tissues, windows of 200 kb to 1 Mb), and `coloc_fast batch --exact` gave the same
-summary, the same warnings and the same per-variant table for every pair. Behaviour of
-coloc that looks odd and is reproduced: the order of the rows follows the collation of the
-R session; the last column of a matrix of Bayes factors is taken as the null even when it
-is a variant; `sdY` is estimated with a warning at every call. To repeat it:
-[docs/VALIDATION.md](docs/VALIDATION.md#running-it).
+is stored in `tests/golden`. Of these calls, 61 stop with an error. The Rust tests compare
+the stored numbers bit for bit and check warnings and errors. The 41 SuSiE calls require
+`susie_fast`.
+
+On public data, a pipeline in R ran `coloc.abf` for 72,825 pairs of a GWAS locus and a
+gene across four GWAS and three GTEx tissues, in windows of 200 kb to 1 Mb. The summaries
+and warning counts from `coloc_fast batch --exact` matched for every pair, as did the
+MD5 digests of the warnings and per-variant tables.
+[Repeat the checks](docs/VALIDATION.md#running-it).
 
 </details>
 
@@ -290,8 +295,8 @@ A sentence to copy if you have used coloc_fast:
 
 **With `--exact`:**
 
-> Colocalisation analysis was performed with coloc ([Giambartolomei et al., 2014](https://doi.org/10.1371/journal.pgen.1004383); [Wallace, 2020](https://doi.org/10.1371/journal.pgen.1008720)) using coloc_fast v0.1.3, a reimplementation of coloc 5.2.3 that, run with `--exact` as here, reproduces its results exactly.
+> Colocalisation analysis was performed with coloc ([Giambartolomei et al., 2014](https://doi.org/10.1371/journal.pgen.1004383); [Wallace, 2020](https://doi.org/10.1371/journal.pgen.1008720)) using coloc_fast v0.1.4, a reimplementation of coloc 5.2.3 run in exact mode (`--exact`) with the reference decimal reader.
 
 **Without `--exact` (the default mode):**
 
-> Colocalisation analysis was performed with coloc ([Giambartolomei et al., 2014](https://doi.org/10.1371/journal.pgen.1004383); [Wallace, 2020](https://doi.org/10.1371/journal.pgen.1008720)) using coloc_fast v0.1.3, a reimplementation of coloc 5.2.3 that, in the default mode used here, gives the results of coloc apart from three documented changes: numbers are read as the nearest double, the joined variants keep the order of the first table, and the grid of `sensitivity()` is corrected.
+> Colocalisation analysis was performed with coloc ([Giambartolomei et al., 2014](https://doi.org/10.1371/journal.pgen.1004383); [Wallace, 2020](https://doi.org/10.1371/journal.pgen.1008720)) using coloc_fast v0.1.4, a reimplementation of coloc 5.2.3 that, in the default mode used here, gives the results of coloc apart from three documented changes: numbers are read as the nearest double, the joined variants keep the order of the first table, and the grid of `sensitivity()` is corrected.

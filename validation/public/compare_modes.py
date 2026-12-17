@@ -6,17 +6,18 @@
 Counts the pairs whose five posterior probabilities are not the same doubles, gives the
 largest difference, and lists every pair where something that is not a number differs (the
 status, the number of variants, the number of warnings). Exit status 1 if such a pair exists."""
-import csv, sys
-def load(p):
-    return {(r["region_id"], r["tissue"], r["gene"]): r for r in csv.DictReader(open(p), delimiter="\t", quoting=csv.QUOTE_NONE)}
-a, b = load(sys.argv[1]), load(sys.argv[2])
+import sys
+from batch_rows import load
+
+a, b = load([sys.argv[1]]), load([sys.argv[2]])
 H = ["H0", "H1", "H2", "H3", "H4"]
 n = same = discrete = 0; worst = 0.0; worst_rel = 0.0; at = None
 for k, x in a.items():
     y = b.get(k)
-    if y is None or any(x[c] != y[c] for c in ("status", "nsnps", "n_warnings")):
+    columns = ("status", "message") if x["status"] == "error" else ("status", "nsnps", "n_warnings")
+    if y is None or any(x[c] != y[c] for c in columns):
         discrete += 1
-        if discrete <= 5: print("DISCRETE DIFFERENCE", "|".join(k), None if y is None else [(x[c], y[c]) for c in ("status", "nsnps", "n_warnings")])
+        if discrete <= 5: print("DISCRETE DIFFERENCE", "|".join(k), None if y is None else [(x.get(c), y.get(c)) for c in columns])
         continue
     if x["status"] != "ok": continue
     n += 1
